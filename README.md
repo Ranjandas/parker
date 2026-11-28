@@ -4,14 +4,14 @@
     <img alt="Parker" src="docs/assets/logo/parker-logo-light.svg" width="320">
   </picture>
 </p>
-<p align="center"><strong>HashiCorp labs at probe speed.</strong></p>
+<p align="center"><strong>Consul and Vault labs at probe speed.</strong></p>
 <p align="center"><a href="https://ranjandas.github.io/parker/">Website</a> · <a href="https://ranjandas.github.io/parker/docs/quick-start.html">Get started</a> · <a href="https://ranjandas.github.io/parker/docs/">User guide</a></p>
 
 Parker is named after the Parker Solar Probe, the fastest object humans have
 ever built. Speed is the point: a lab should go from a few lines of YAML to
 running in seconds, so reproducing an issue costs less than describing it.
 
-Parker builds labs of real HashiCorp products from Linux network namespaces:
+Parker builds labs of real Consul and Vault from Linux network namespaces:
 no containers, no images. Each product is first class, with its own topology
 in the lab file, and the products plug into each other the way they do in
 production.
@@ -22,7 +22,7 @@ production.
 | **Vault** | Clusters on raft, file or Consul storage, initialised and unsealed for you, TLS, transit auto-unseal, and Enterprise performance and DR replication with failover. |
 | **Together** | Vault as Consul's Connect CA, Consul as Vault's storage, Vault registered in Consul's catalog, and Vault's Consul secrets engine minting ACL tokens. |
 
-More HashiCorp products will follow the same way.
+More products will follow the same way.
 
 A YAML file describes the architecture. Parker wires the namespaces (one
 bridge per network, one veth per node), renders each product's
@@ -803,3 +803,8 @@ run none, core code runs them all). Every push to main and a nightly run
 cover the whole suite. New labs go in `suite.txt`. Enterprise labs need a license,
 so they aren't in the suite: `make e2e-ent` (`hack/ent-e2e.sh`) runs them
 where one is, and skips cleanly where there's none.
+
+## Trademarks
+
+Consul and Vault are trademarks of HashiCorp. Parker is an independent open
+source project, not affiliated with or endorsed by HashiCorp.

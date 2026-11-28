@@ -35,7 +35,7 @@ func main() {
 func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "parker",
-		Short: "HashiCorp labs at probe speed: Linux network namespaces, no containers",
+		Short: "Consul and Vault labs at probe speed: Linux network namespaces, no containers",
 		Long: "Parker builds Consul and Vault labs from a YAML file in seconds, using Linux network\n" +
 			"namespaces instead of containers. It is named after the Parker Solar Probe, the\n" +
 			"fastest human-made object, because speed is the point.",

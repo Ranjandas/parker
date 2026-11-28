@@ -3,7 +3,7 @@ title: Introduction
 description: What Parker is, what it's good at, and how this guide is organised.
 ---
 
-Parker turns a few lines of YAML into a running HashiCorp lab in seconds.
+Parker turns a few lines of YAML into a running Consul or Vault lab in seconds.
 You describe the shape you need and Parker brings it up with the real
 binaries, on one Linux machine, without containers or images:
 
