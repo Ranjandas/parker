@@ -63,7 +63,7 @@ nfpms:
     homepage: https://ranjandas.github.io/parker/
     maintainer: Parker maintainers <https://github.com/Ranjandas/parker/issues>
     description: |-
-      HashiCorp labs at probe speed.
+      Consul and Vault labs at probe speed.
       Describe Consul datacenters and Vault clusters in YAML; Parker runs
       them in seconds with Linux network namespaces, no containers or images.
     bindir: /usr/bin
