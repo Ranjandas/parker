@@ -408,3 +408,6 @@ footer img { height: 26px; width: auto; }
 .no-js .reveal { opacity: 1; transform: none; }
 
 .guide-hero::before { top: -560px; }
+
+/* "How it feels" product tabs sit left, above the flow. */
+.flow-tabs { justify-content: flex-start; margin: 0 0 18px; }
