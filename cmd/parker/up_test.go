@@ -9,7 +9,9 @@ import (
 
 	"github.com/goccy/go-yaml"
 
+	"github.com/Ranjandas/parker/internal/expand"
 	"github.com/Ranjandas/parker/internal/lab"
+	"github.com/Ranjandas/parker/internal/spec"
 )
 
 func TestSavedLabArg(t *testing.T) {
@@ -82,5 +84,28 @@ func TestUpBySavedName(t *testing.T) {
 	_, err = loadUp(context.Background(), "gone", true)
 	if err == nil || !strings.Contains(err.Error(), "gone is not a file") || !strings.Contains(err.Error(), "no saved topology") {
 		t.Errorf("missing lab: %v", err)
+	}
+}
+
+// TestShellHint: up's shell hint runs the first node's own product's CLI.
+func TestShellHint(t *testing.T) {
+	for _, c := range []struct {
+		file, want string
+	}{
+		{"../../examples/minimal.yaml", "consul members"},
+		{"../../examples/vault.yaml", "vault status"},
+		{"../../examples/vault-connect-ca.yaml", "consul members"},
+	} {
+		f, err := spec.Load(c.file, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		low, err := expand.Expand(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := shellHint(low); got != c.want {
+			t.Errorf("%s: shell hint %q (first node %s), want %q", c.file, got, firstNode(low), c.want)
+		}
 	}
 }

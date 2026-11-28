@@ -35,8 +35,8 @@ func main() {
 func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "parker",
-		Short: "Consul repros at probe speed: Linux network namespaces, no containers",
-		Long: "Parker builds Consul topologies from a YAML file in seconds, using Linux network\n" +
+		Short: "HashiCorp labs at probe speed: Linux network namespaces, no containers",
+		Long: "Parker builds Consul and Vault labs from a YAML file in seconds, using Linux network\n" +
 			"namespaces instead of containers. It is named after the Parker Solar Probe, the\n" +
 			"fastest human-made object, because speed is the point.",
 		SilenceUsage:  true,
@@ -86,6 +86,15 @@ func firstNode(f *spec.File) string {
 		return "NODE"
 	}
 	return ks[0]
+}
+
+// shellHint is a first command to try on firstNode: vault status on a
+// Vault server, consul members elsewhere.
+func shellHint(f *spec.File) string {
+	if n := f.Nodes[firstNode(f)]; n != nil && n.Labels != nil && n.Labels.Product == "vault" {
+		return "vault status"
+	}
+	return "consul members"
 }
 
 func labName(arg string) (string, error) {

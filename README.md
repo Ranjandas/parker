@@ -4,18 +4,30 @@
     <img alt="Parker" src="docs/assets/logo/parker-logo-light.svg" width="320">
   </picture>
 </p>
-<p align="center"><strong>Consul repros at probe speed.</strong></p>
+<p align="center"><strong>HashiCorp labs at probe speed.</strong></p>
 <p align="center"><a href="https://ranjandas.github.io/parker/">Website</a> · <a href="https://ranjandas.github.io/parker/docs/quick-start.html">Get started</a> · <a href="https://ranjandas.github.io/parker/docs/">User guide</a></p>
 
 Parker is named after the Parker Solar Probe, the fastest object humans have
-ever built. Speed is the point: a Consul topology should go from a few lines
-of YAML to a running cluster in seconds (a 3-server datacenter is up in
-about 6s), so reproducing an issue costs less than describing it.
+ever built. Speed is the point: a lab should go from a few lines of YAML to
+running in seconds, so reproducing an issue costs less than describing it.
 
-Parker reproduces Consul issues fast with Linux network namespaces: no
-containers, no images. A YAML file describes the architecture; Parker wires
-namespaces (one bridge per network, one veth per node), renders Consul agent
-configs, and starts the agents in dependency order with readiness checks.
+Parker builds labs of real HashiCorp products from Linux network namespaces:
+no containers, no images. Each product is first class, with its own topology
+in the lab file, and the products plug into each other the way they do in
+production.
+
+| Product | What a lab can have |
+|---|---|
+| **Consul** | Datacenters, client and dataplane nodes, service mesh with Envoy sidecars and transparent proxy, mesh, ingress, terminating and API gateways, WAN federation, cluster peering, ACLs, TLS, config entries, and Enterprise admin partitions and namespaces. |
+| **Vault** | Clusters on raft, file or Consul storage, initialised and unsealed for you, TLS, transit auto-unseal, and Enterprise performance and DR replication with failover. |
+| **Together** | Vault as Consul's Connect CA, Consul as Vault's storage, Vault registered in Consul's catalog, and Vault's Consul secrets engine minting ACL tokens. |
+
+More HashiCorp products will follow the same way.
+
+A YAML file describes the architecture. Parker wires the namespaces (one
+bridge per network, one veth per node), renders each product's
+configuration, and starts everything in dependency order with readiness
+checks: a 3-server Consul datacenter is up in about 6s.
 
 ```yaml
 # examples/minimal.yaml
@@ -35,6 +47,39 @@ network: 1 networks, 3 nodes
 lab "minimal" is up in 5.6s
 $ sudo parker exec examples/minimal.yaml dc1/server-2 -- consul members
 $ sudo parker down examples/minimal.yaml
+```
+
+A Vault cluster is a few lines too, and Parker initialises it, unseals
+every server and hands `parker exec` a root token:
+
+```yaml
+# examples/vault.yaml, without its scenario
+parker: v1alpha1
+name: vault
+versions: { vault: 1.21.1 }
+vault:
+  clusters:
+    east: { servers: 3, tls: true }
+    west: {}
+```
+
+```console
+$ sudo parker up examples/vault.yaml
+$ sudo parker status vault
+lab vault: supervised by parker daemon; run dir /run/parker/vault
+NODE          IP          PROCESS     PID   STATE  RESTARTS  ROLE
+east-vault-1  10.64.0.10  vault       1178  ready  0         active (raft 3 voters)
+east-vault-1  10.64.0.10  vault-init  1182  ready  0         -
+east-vault-2  10.64.0.11  vault       1180  ready  0         standby (raft 3 voters)
+east-vault-3  10.64.0.12  vault       1179  ready  0         standby (raft 3 voters)
+west-vault-1  10.65.0.10  vault       1181  ready  0         active (raft 1 voters)
+west-vault-1  10.65.0.10  vault-init  1183  ready  0         -
+$ sudo parker exec vault east/vault-2 -- vault operator raft list-peers
+Node       Address            State       Voter
+----       -------            -----       -----
+vault-1    10.64.0.10:8201    leader      true
+vault-2    10.64.0.11:8201    follower    true
+vault-3    10.64.0.12:8201    follower    true
 ```
 
 [![ci](https://github.com/Ranjandas/parker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ranjandas/parker/actions/workflows/ci.yml)
@@ -100,8 +145,8 @@ Stopping the unit stops only the daemon. Labs keep running, and
 | `parker schema` | Print the JSON Schema for topology files. |
 | `parker run FILE [SCENARIO]` | Bring the lab up fresh and play its `scenario:` (or a named one from `scenarios:`); exits 1 when a step fails. `--no-up` plays against the running lab. See [Scenarios](#scenarios). |
 | `parker fault FILE\|LAB ACTION [SELECTOR...]` | Break a running lab on purpose: `partition`, `heal`, `kill`, `stop`, `start`, `restart`, `pause`, `resume`. See [Faults](#faults). |
-| `parker exec FILE\|LAB NODE -- CMD` | Run a command (default `$SHELL`) inside a node's netns, with the pinned `consul` on `PATH`. `NODE` is a [selector](#selectors) that names one node, e.g. `dc1/server-1` or `dc1/leader`. Against a remote daemon it is streamed over the API, with a terminal when stdin is one (`-T` to turn that off). A plain shell keeps its history per node (in the node's run dir) and its prompt names the node, e.g. `dc2/web-1 · ap1 (lab) ~ #`; bash still loads your `~/.bashrc` first. |
-| `parker status [FILE\|LAB]` | Nodes, IPs, processes, PIDs, state (`ready`/`starting`/`running`/`dead`), restarts and Consul raft role (`leader`/`follower`/`client`); `-o json` for scripts; with no argument, list labs as `running` or `down` (a downed lab stays listed, with its logs, until it is purged). |
+| `parker exec FILE\|LAB NODE -- CMD` | Run a command (default `$SHELL`) inside a node's netns, with the pinned `consul` and `vault` on `PATH` and their addresses and tokens set. `NODE` is a [selector](#selectors) that names one node, e.g. `dc1/server-1` or `dc1/leader`. Against a remote daemon it is streamed over the API, with a terminal when stdin is one (`-T` to turn that off). A plain shell keeps its history per node (in the node's run dir) and its prompt names the node, e.g. `dc2/web-1 · ap1 (lab) ~ #`; bash still loads your `~/.bashrc` first. |
+| `parker status [FILE\|LAB]` | Nodes, IPs, processes, PIDs, state (`ready`/`starting`/`running`/`dead`), restarts and role: Consul's raft role (`leader`/`follower`/`client`) or a Vault server's seal and HA state (`active`/`standby`/`sealed`); `-o json` for scripts; with no argument, list labs as `running` or `down` (a downed lab stays listed, with its logs, until it is purged). |
 | `parker ui [FILE\|LAB]` | Web UI in your browser, for a local or `--host` daemon: labs, a live node and process table by datacenter with Consul health and leaders, problems called out, node pages with processes, health checks, `describe` and a streaming log viewer (filter, warn/error), faults (restart, stop/start, pause/resume, partition, kill, heal), scenario runs and `down`, and a lab builder that writes topology YAML from a canvas or edits an existing file in place, and runs it. Serves on a loopback port and opens a one-time sign-in link; `--no-open` prints it. See [Web UI](#web-ui). |
 | `parker tui [FILE\|LAB]` | Terminal UI (k9s-style) over the daemon, local or `--host`: live node/process table grouped by datacenter and partition (servers, then clients) with state, role and a CONSUL column (each agent's alive/known LAN members, each service's catalog health, dataplane nodes included). A lab with several datacenters or admin partitions opens on a datacenter level (nodes, processes up, leader, members, service health; `enter` opens one, `:dc [NAME[/PARTITION]]` jumps), and `:svc` lists the catalog's services with each instance's health and its sidecar's (`enter` goes to the node). `←`/`→` fold and unfold a node (`space` toggles, `z` all; nodes fold on their own when the lab overflows the screen, unless something is wrong on them), `s` shell into a node, `l` follow a log (`f` follow, `w` wrap, `/` filter), `d` describe, `/` filter rows, `:lab NAME`, `:q`. Faults on the selected node: `K` kill, `R` restart, `S` stop/start, `P` pause/resume, `x` partition it from the rest, `H` heal (disruptive ones ask first), or `:kill SELECTOR`, `:partition GROUP...` etc.; `:run [SCENARIO]` plays a scenario and streams its steps; `:pf [LOCAL:]REMOTE` port-forwards from the selected node while the TUI runs. `L` puts the selected node's Consul agent, Envoys and fake services at debug, or, in a log, that one process, and `L` again resets them; `:level LEVEL|reset|show [SELECTOR]` sets any level (see [Log levels](#log-levels)). `NO_COLOR` or `PARKER_TUI_STATIC=1` keeps the logo still. |
 | `parker describe FILE\|LAB NODE` | A node's expanded topology: networks, rendered files (`consul.json`), processes with command and checks. |
@@ -569,6 +614,8 @@ team-a's billing and fails over to team-b's when team-a's is stopped.
 
 ## Supported so far
 
+### Consul
+
 - `consul.defaults` / dc-level `agents`, `server`, `client` (`config`
   passthrough deep-merged, `log_level`), `service_template` (merged into
   every service; unrelated to Consul's `service-defaults` config entry)
@@ -681,13 +728,49 @@ team-a's billing and fails over to team-b's when team-a's is stopped.
   rootless labs. Inbound TCP to the node goes through Envoy too, except
   Consul's ports, so `port-forward` to the app is refused like any
   non-mesh caller.
+### Vault
+
+See the [Vault guide](docs/guide/vault.md) for each of these.
+
+- `vault.clusters`: any number of clusters, each on its own LAN
+  (`10.<64+n>.0.0/24` by default), with `servers: N` on integrated
+  storage (`raft`), `file` storage for one server, or `dev: true`.
+  Parker initialises each cluster, unseals every server, keeps the root
+  token and the unseal keys in the run dir, and `parker exec` sets
+  `VAULT_ADDR`, `VAULT_CACERT` and `VAULT_TOKEN`
+- `tls: true`: the lab's CA signs each server's certificate; `ui`,
+  `log_level` and `config` passthrough; `vault.defaults` for every cluster
+- `seal: { transit: CLUSTER }`: transit auto-unseal with another cluster
+  of the lab
+- `parker status`, the TUI and the web UI show each server's seal and HA
+  state (`active`, `standby`, `sealed`) and the raft voters; the topology
+  view draws each cluster as a region
+- `vault:` scenario steps (`seal`, `unseal`, `step_down`) and
+  `assert: { vault: ... }` checks (sealed, active, raft peers)
+- Vault Enterprise (`+ent`, with a license): `vault.replication` sets up
+  performance and DR replication, and the `promote`, `demote`, `disable`
+  and `update_primary` steps fail over (see
+  `examples/vault-replication.yaml`, run by `make e2e-ent`)
+
+### Consul and Vault together
+
+- `connect: { ca: { vault: CLUSTER } }` on a datacenter: Vault's PKI
+  secrets engine is Consul's Connect CA (see `examples/vault-connect-ca.yaml`)
+- `storage: { consul: DC }`: Vault keeps its data in a Consul datacenter
+  of the lab, through a client agent beside each server
+- `register: DC`: the servers register in Consul's catalog as the `vault`
+  service, tagged `active` or `standby`
+- `secrets: { consul: DC }`: Vault's Consul secrets engine mints the
+  datacenter's ACL tokens
+
+### Every lab
+
 - Low-level `networks:` and `nodes:` (files, processes, `depends_on`,
   `ready_when: port | http | log | consul`, `restart`)
-
 - `scenario:` / `scenarios:` with waits, execs, asserts, faults and rolling
   upgrades (see [Scenarios](#scenarios))
-
-Not yet: partitions, impairments, modules/overlays/`--set`.
+- Templates, modules, overlays and `--set` (see
+  [Overlays and `--set`](#overlays-and---set))
 
 ## Development
 

@@ -329,7 +329,7 @@ func upCmd() *cobra.Command {
 			if err := bringUp(ctx, low, upOptions{keepOnFail: keepOnFail, noFirewall: noFirewall, noDaemon: noDaemon, resume: resume}); err != nil {
 				return err
 			}
-			say("shell: parker exec %s %s -- consul members", args[0], firstNode(low))
+			say("shell: parker exec %s %s -- %s", args[0], firstNode(low), shellHint(low))
 			if lab.ManagementToken(low) != "" {
 				say("token: parker exec %s %s --env   (Consul address, management token and CA for this shell)", args[0], firstNode(low))
 			}
