@@ -3,11 +3,16 @@ title: Introduction
 description: What Parker is, what it's good at, and how this guide is organised.
 ---
 
-Parker turns a few lines of YAML into a running Consul cluster in seconds.
-You describe the shape you need (datacenters, servers, services, the mesh,
-gateways, federation, peering, ACLs, TLS) and Parker brings it up with the
-real Consul and Envoy binaries, on one Linux machine, without containers or
-images.
+Parker turns a few lines of YAML into a running HashiCorp lab in seconds.
+You describe the shape you need and Parker brings it up with the real
+binaries, on one Linux machine, without containers or images:
+
+- **Consul**: datacenters, servers, services, the mesh, gateways,
+  federation, peering, ACLs and TLS, with the real Consul and Envoy.
+- **[Vault](vault.md)**: clusters initialised and unsealed for you, with
+  TLS, transit auto-unseal and Enterprise replication.
+- **Both together**: Vault as Consul's Connect CA, Consul as Vault's
+  storage, and Vault minting Consul's ACL tokens.
 
 ```yaml
 parker: v1alpha1
@@ -29,8 +34,8 @@ $ parker exec minimal dc1/leader -- consul members
   file, bring it up, and look. When you've found the trigger, add it to
   the file as a [scenario](scenarios.md) so anyone can replay it with one
   command.
-- **Trying something out.** A new Consul version, a config entry, a
-  failover policy, a peering setup: build it in seconds, break it, throw it
+- **Trying something out.** A new Consul or Vault version, a config
+  entry, a failover policy, a peering setup, a DR failover: build it in seconds, break it, throw it
   away.
 - **Learning and demos.** The [web UI](web-ui.md) draws the lab's topology
   and shows traffic and health live, and the built-in
@@ -55,7 +60,7 @@ rarely start it yourself: the first command that needs it starts it.
 | Section | What's in it |
 |---|---|
 | **Getting started** | [Install Parker](install.md), take the [quick start](quick-start.md), and learn the [core concepts](concepts.md). |
-| **Writing labs** | Everything a lab file can say, one topic per page: [datacenters](datacenters.md), [services](nodes-and-services.md), the [mesh](service-mesh.md), [gateways](gateways.md), [multiple datacenters](multiple-datacenters.md), [security](acl-and-tls.md), [Enterprise](enterprise.md) and more. |
+| **Writing labs** | Everything a lab file can say, one topic per page: [datacenters](datacenters.md), [services](nodes-and-services.md), the [mesh](service-mesh.md), [gateways](gateways.md), [multiple datacenters](multiple-datacenters.md), [security](acl-and-tls.md), [Vault](vault.md), [Enterprise](enterprise.md) and more. |
 | **Running labs** | Bring labs up and down, get a shell, read logs, and use the [terminal UI](tui.md), [web UI](web-ui.md) and [lab builder](lab-builder.md). |
 | **Testing and repros** | Pick nodes with [selectors](selectors.md), [break things](faults.md), script repros as [scenarios](scenarios.md), and test [upgrades](upgrades.md). |
 | **Reference** | Every [command](cli.md), every [lab file key](lab-file-reference.md), every [ACL token](acl-tokens.md), and [troubleshooting](troubleshooting.md). |
