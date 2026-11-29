@@ -30,16 +30,25 @@ ways in closed, and how to run it safely.
 Parker starts labs in seconds because a node isn't a container or a VM.
 Each choice below makes it fast, and each one costs something.
 
-### Nodes are network namespaces
+### What a node isolates
 
-A node is a Linux network namespace: its own interfaces, addresses,
-routes and firewall. Everything else is the host's. Its processes see the
-host's filesystem, process list and users, and with a root daemon they
-run as root.
+A node is a set of Linux namespaces, not a container. It has its own:
 
-So a node shell from `parker exec` is a root shell on the host that only
-looks out through the node's network. Commands in it can read and change
-anything on the host.
+- **Network**: interfaces, addresses, routes and firewall.
+- **Processes**: `ps` and `top` in a node list only that node's
+  processes, and `pkill envoy` there stops only that node's Envoy. A
+  small init is PID 1 in every node, so nothing a node starts outlives
+  it.
+- **Hostname**: `hostname` in a node is the node's name.
+
+Everything else is the host's: the filesystem (a node's `/proc` and
+`/sys` are its own, the rest is shared), the users, and, with a root
+daemon, root. Each node's files are under the lab's run directory, which
+every node can read.
+
+So a node shell from `parker exec` is a root shell on the host that sees
+only the node's network and processes. Commands in it can still read and
+change any file on the host.
 
 This is the point of Parker: no images to build, no files to copy into
 nodes, and your own tools work in every node. It also means a node is no

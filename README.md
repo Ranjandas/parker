@@ -11,7 +11,7 @@ Parker is named after the Parker Solar Probe, the fastest object humans have
 ever built. Speed is the point: a lab should go from a few lines of YAML to
 running in seconds, so reproducing an issue costs less than describing it.
 
-Parker builds labs of real Consul and Vault from Linux network namespaces:
+Parker builds labs of real Consul and Vault from Linux namespaces:
 no containers, no images. Each product is first class, with its own topology
 in the lab file, and the products plug into each other the way they do in
 production.

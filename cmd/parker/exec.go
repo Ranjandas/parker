@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"runtime"
 	"strings"
@@ -20,16 +21,17 @@ import (
 	"github.com/Ranjandas/parker/internal/lab"
 	"github.com/Ranjandas/parker/internal/netsetup"
 	"github.com/Ranjandas/parker/internal/spec"
+	"github.com/Ranjandas/parker/internal/supervisor"
 )
 
 func execCmd() *cobra.Command {
 	var noTTY, printEnv bool
 	c := &cobra.Command{
 		Use:   "exec FILE|LAB NODE [-- COMMAND...]",
-		Short: "Run a command (default: $SHELL) inside a node's network namespace",
+		Short: "Run a command (default: $SHELL) inside a node",
 		Long: "NODE is a selector that names one node: dc1/server-1, dc1/web-2, dc1/leader,\n" +
 			"svc:api (when one node runs it), a top-level node, or the expanded name dc1-server-1.\n\n" +
-			"Locally the command runs directly in the namespace. With --host / PARKER_HOST it runs\n" +
+			"Locally the command runs directly in the node. With --host / PARKER_HOST it runs\n" +
 			"on that daemon, streamed over the API with a terminal when stdin is one.\n\n" +
 			"--env prints, instead, the export lines that point the consul CLI on this machine at\n" +
 			"the node's agent: its address, the lab's management token and CA. eval them where the\n" +
@@ -123,7 +125,7 @@ func topologyFor(arg string) (*spec.File, error) {
 	return low, nil
 }
 
-// localExec replaces this process with argv inside the node's netns.
+// localExec runs argv inside the node.
 func localExec(low *spec.File, nodeArg string, argv []string) error {
 	node, err := lab.ResolveNode(low, nodeArg)
 	if err != nil {
@@ -142,6 +144,11 @@ func localExec(low *spec.File, nodeArg string, argv []string) error {
 	if err != nil {
 		return err
 	}
+	if supervisor.NodeInit(netsetup.NetnsPath(low.Name, node)) != 0 {
+		return runInNode(low.Name, node, bin, argv, env)
+	}
+	// A lab from before nodes had their own PID namespace: only the
+	// network namespace to enter.
 	runtime.LockOSThread()
 	ns, err := netns.GetFromPath(netsetup.NetnsPath(low.Name, node))
 	if err != nil {
@@ -151,6 +158,46 @@ func localExec(low *spec.File, nodeArg string, argv []string) error {
 		return lab.PrivHint(err)
 	}
 	return syscall.Exec(bin, argv, env)
+}
+
+// runInNode runs argv in the node and exits with its status. A process
+// can't move itself into another PID namespace, so this one forks the
+// command there and waits, passing on SIGTERM and SIGHUP (the terminal
+// sends Ctrl-C to the command itself).
+func runInNode(labName, node, bin string, argv, env []string) error {
+	cmd := exec.Command(bin, argv[1:]...)
+	cmd.Args[0] = argv[0]
+	cmd.Env = env
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// Caught, not ignored: an ignored signal would stay ignored in the
+	// command too.
+	sigs := make(chan os.Signal, 4)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(sigs)
+	if err := supervisor.InNode(labName, node, cmd.Start); err != nil {
+		return lab.PrivHint(err)
+	}
+	go func() {
+		for s := range sigs {
+			if s == syscall.SIGTERM || s == syscall.SIGHUP {
+				_ = cmd.Process.Signal(s)
+			}
+		}
+	}()
+	err := cmd.Wait()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		code := ee.ExitCode()
+		if code < 0 {
+			code = 128 + int(ee.Sys().(syscall.WaitStatus).Signal())
+		}
+		os.Exit(code)
+	}
+	if err != nil {
+		return err
+	}
+	os.Exit(0)
+	return nil
 }
 
 // remoteExec runs argv on the daemon and returns its exit code.

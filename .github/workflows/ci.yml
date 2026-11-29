@@ -130,6 +130,11 @@ jobs:
         if: matrix.lab == 'live'
         run: |
           PARKER_LIVE_NETNS=1 unshare -Urnm sh -c 'mount -t tmpfs tmpfs /run && mkdir -p /run/netns && /tmp/netsetup.test -test.run NetsetupLive -test.v'
+      - name: node PID, mount and UTS namespaces (private namespaces)
+        if: matrix.lab == 'live'
+        run: |
+          go test -c -o /tmp/supervisor.test ./internal/supervisor/
+          PARKER_LIVE_NODES=1 unshare -Urnm /tmp/supervisor.test -test.run NodeNamespacesLive -test.v
       - name: rootless mode (no sudo, no unshare wrapper)
         if: matrix.lab == 'live'
         run: make e2e-rootless

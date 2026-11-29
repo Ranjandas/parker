@@ -62,6 +62,14 @@ if [ -z "$first" ] && grep "^vault:" "$F" >/dev/null; then
 fi
 echo "--- consul members (from $first)"
 $P exec "$F" "$first" -- consul members
+echo "--- node isolation (PID, mount, UTS namespaces)"
+[ "$($P exec "$F" "$first" -- hostname </dev/null)" = "$first" ] || { echo "hostname in $first isn't $first" >&2; exit 1; }
+$P exec "$F" "$first" -- ps -o args= -p 1 </dev/null | grep -F "parker-node-init $first" >/dev/null || { echo "PID 1 in $first isn't its init" >&2; exit 1; }
+other=$($P status "$F" | awk -v f="$first" 'NR>2 && $3=="consul" && $1!=f && !n++ {print $1}')
+if [ -n "$other" ] && $P exec "$F" "$first" -- pgrep -f "nodes/$other/" </dev/null >/dev/null; then
+  echo "$first sees $other's processes" >&2; exit 1
+fi
+echo "$first: own hostname, init as PID 1, doesn't see ${other:-other nodes}'s processes"
 echo "--- selectors"
 $P exec "$F" "${first%%-*}/leader" -- sh -c 'echo "leader is $PARKER_NODE"' </dev/null
 if grep "federation:" "$F" >/dev/null; then
