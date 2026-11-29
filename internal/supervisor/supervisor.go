@@ -126,7 +126,7 @@ func (h *Handle) writeState() {
 		}
 	}
 	b, _ := json.MarshalIndent(st, "", "  ")
-	_ = os.WriteFile(filepath.Join(h.runDir, "state.json"), b, 0o644)
+	_ = WritePrivate(filepath.Join(h.runDir, "state.json"), b)
 }
 
 // ShouldRestart applies a restart policy to an exit.
@@ -185,17 +185,8 @@ func Run(ctx context.Context, f *spec.File, o Options) (*Handle, error) {
 		n := f.Nodes[nodeName]
 		dir := NodeDir(o.RunDir, nodeName)
 		vars := runtimeVars(o.RunDir, dir, self, n)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := writeNodeFiles(dir, n.Files, vars.Replace); err != nil {
 			return nil, err
-		}
-		for name, content := range n.Files {
-			// A file may sit in a subdirectory (data/.keep makes data/).
-			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(vars.Replace(content)), 0o644); err != nil {
-				return nil, err
-			}
 		}
 		for pn, p := range n.Processes {
 			pr := &proc{
@@ -325,7 +316,7 @@ func runOne(ctx context.Context, h *Handle, f *spec.File, o Options, p *proc, pr
 	// start forks one run of the process; the returned channel yields its
 	// exit error.
 	start := func() (<-chan error, error) {
-		lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		lf, err := OpenLog(logPath)
 		if err != nil {
 			return nil, err
 		}

@@ -159,6 +159,15 @@ share, sign in straight away, or use a rootless daemon.
 | Enterprise licenses | `consul.hclic` and `vault.hclic` in the run directory (mode `0600`). They're never written to the expanded topology. With a remote daemon they're sent over the API's TLS. |
 | The daemon's token and TLS key | `/var/lib/parker/` (mode `0600`). |
 
+A lab's run directory is `/var/lib/parker/run/<lab>/` with a root
+daemon, and `~/.local/state/parker/run/<lab>/` with a rootless one. Run
+directories are mode `0700` and the files Parker writes in them `0600`,
+so only root, or you with a rootless daemon, can read a lab's secrets.
+Other users on the machine can't read a lab's tokens or keys and use
+them against it. Logs stay readable through `parker logs` and the web
+UI; to read a [`snapshot: logs`](scenarios.md) copy yourself, use
+`sudo`.
+
 Lab secrets are made for the lab and are worth nothing outside it. Don't
 put real tokens, keys or certificates in a lab file, and don't copy a
 lab's secrets into anything real. `parker down --purge` deletes a lab's

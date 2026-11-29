@@ -256,6 +256,9 @@ func TestSnapshotAndState(t *testing.T) {
 	if st.Lab != "x" || st.Pids["n/a"] != 42 || len(st.Pids) != 1 {
 		t.Errorf("state: %+v", st)
 	}
+	if m := mode(t, filepath.Join(dir, "state.json")); m != 0o600 {
+		t.Errorf("state.json mode %o, want 600", m)
+	}
 }
 
 func TestSuperviseRestarts(t *testing.T) {

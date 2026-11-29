@@ -227,7 +227,7 @@ func (l *ScenarioLab) Snapshot(what string) (string, error) {
 		if len(logs) == 0 {
 			continue
 		}
-		if err := os.MkdirAll(filepath.Join(dst, n), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dst, n), supervisor.PrivateDirMode); err != nil {
 			return "", err
 		}
 		for _, f := range logs {
@@ -235,7 +235,7 @@ func (l *ScenarioLab) Snapshot(what string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if err := os.WriteFile(filepath.Join(dst, n, filepath.Base(f)), b, 0o644); err != nil {
+			if err := supervisor.WritePrivate(filepath.Join(dst, n, filepath.Base(f)), b); err != nil {
 				return "", err
 			}
 		}

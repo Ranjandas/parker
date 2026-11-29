@@ -47,6 +47,20 @@ const RootRunBase = "/var/lib/parker/run"
 
 func RunDir(lab string) string { return filepath.Join(RunBase(), lab) }
 
+// MakeRunBase creates the run base, 0700: lab run dirs under it hold
+// secrets. A base Parker picked itself is tightened if it was there with
+// looser bits; one named by PARKER_RUN_DIR is left as it is.
+func MakeRunBase() error {
+	b := RunBase()
+	if err := os.MkdirAll(b, supervisor.PrivateDirMode); err != nil {
+		return err
+	}
+	if os.Getenv("PARKER_RUN_DIR") != "" {
+		return nil
+	}
+	return os.Chmod(b, supervisor.PrivateDirMode)
+}
+
 type Options struct {
 	Log           io.Writer
 	KeepOnFailure bool
@@ -112,7 +126,7 @@ func Up(ctx context.Context, low *spec.File, o Options) (*supervisor.Handle, err
 	} else if err := os.RemoveAll(dir); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := supervisor.PrivateDir(dir); err != nil {
 		return nil, err
 	}
 	licPaths, err := license.Write(dir, o.Licenses)
@@ -123,7 +137,7 @@ func Up(ctx context.Context, low *spec.File, o Options) (*supervisor.Handle, err
 		say("%s", w)
 	}
 	if b, err := yaml.MarshalWithOptions(low, yaml.UseLiteralStyleIfMultiline(true), yaml.IndentSequence(true)); err == nil {
-		_ = os.WriteFile(filepath.Join(dir, TopologyFile), b, 0o644)
+		_ = supervisor.WritePrivate(filepath.Join(dir, TopologyFile), b)
 	}
 	say("network: %d networks, %d nodes", len(low.Networks), len(low.Nodes))
 	err = netsetup.Up(name, low)

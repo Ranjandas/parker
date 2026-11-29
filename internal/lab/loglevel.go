@@ -213,7 +213,7 @@ func consulLevel(ctx context.Context, low *spec.File, t LevelTarget, level strin
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", path, err)
 		}
-		if err := os.WriteFile(path, out, 0o644); err != nil {
+		if err := supervisor.WritePrivate(path, out); err != nil {
 			return "", err
 		}
 		if err := c.Agent().Reload(); err != nil {

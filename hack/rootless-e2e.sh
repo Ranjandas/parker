@@ -224,6 +224,12 @@ echo ok
 
 echo "--- proxy and port-forward"
 lab=$($P status "$F" | awk 'NR==1 {sub(":", "", $2); print $2}')
+echo "--- run dir modes"
+[ "$(stat -c %a "$PARKER_RUN_DIR/$lab")" = 700 ] || { echo "run dir not 0700"; exit 1; }
+for f in "$PARKER_RUN_DIR/$lab/topology.yaml" "$PARKER_RUN_DIR"/"$lab"/nodes/*/{consul.json,*.log,*-key.pem}; do
+  [ -e "$f" ] || continue
+  [ "$(stat -c %a "$f")" = 600 ] || { echo "$f not 0600"; exit 1; }
+done
 short=${first#*-}; dc=${first%%-*}   # dc1-server-1 -> server-1, dc1
 $P proxy --listen 127.0.0.1:1080 </dev/null >/dev/null 2>&1 &
 pp=$!

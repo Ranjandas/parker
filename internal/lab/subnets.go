@@ -98,10 +98,10 @@ func move(name string, low *spec.File, host []netsetup.HostNet, prev map[string]
 // lockSubnets serialises subnet picking across every parker on this host
 // that shares the run base: the daemon and --no-daemon runs alike.
 func lockSubnets() (func(), error) {
-	if err := os.MkdirAll(RunBase(), 0o755); err != nil {
+	if err := MakeRunBase(); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(RunBase(), ".subnets.lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	f, err := os.OpenFile(filepath.Join(RunBase(), ".subnets.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
