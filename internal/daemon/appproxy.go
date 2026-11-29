@@ -6,19 +6,24 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hashicorp/consul/api"
 
 	"github.com/Ranjandas/parker/internal/expand"
 	"github.com/Ranjandas/parker/internal/fake"
 	"github.com/Ranjandas/parker/internal/lab"
 	"github.com/Ranjandas/parker/internal/netsetup"
 	"github.com/Ranjandas/parker/internal/supervisor"
+	"github.com/Ranjandas/parker/internal/webui"
 )
 
 // isFakePort tells whether port on node is a fake service (run:
@@ -93,6 +98,40 @@ func labCA(name string) (*x509.CertPool, error) {
 	return nil, nil
 }
 
+// connectRoots adds the Connect CA roots of node's datacenter to pool
+// (which may be nil), asking the dc's servers. It returns pool unchanged
+// when none answers.
+func connectRoots(labName, node string, pool *x509.CertPool) *x509.CertPool {
+	low, err := lab.LoadTopology(labName)
+	if err != nil {
+		return pool
+	}
+	n, ok := low.Nodes[node]
+	if !ok || n.Labels == nil || n.Labels.DC == "" {
+		return pool
+	}
+	clients, err := lab.ServerClients(low, n.Labels.DC)
+	if err != nil {
+		return pool
+	}
+	for _, name := range slices.Sorted(maps.Keys(clients)) {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		roots, _, err := clients[name].Connect().CARoots((&api.QueryOptions{AllowStale: true}).WithContext(ctx))
+		cancel()
+		if err != nil || roots == nil {
+			continue
+		}
+		if pool == nil {
+			pool = x509.NewCertPool()
+		}
+		for _, r := range roots.Roots {
+			pool.AppendCertsFromPEM([]byte(r.RootCertPEM))
+		}
+		break
+	}
+	return pool
+}
+
 // verifyChain checks a server's certificate against the lab CA only: the
 // proxy dials an IP, which lab certificates (named server.<dc>.consul and
 // the like) need not carry.
@@ -119,6 +158,12 @@ func AppProxy() http.Handler {
 		t, err := parseAppPath(r.URL)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		// The Host a gateway routes on, set by the web UI for gateway links.
+		host := r.Header.Get(webui.UpstreamHostHeader)
+		if host != "" && !webui.ValidHost(host) {
+			http.Error(w, fmt.Sprintf("host %q: want a lowercase hostname", host), http.StatusBadRequest)
 			return
 		}
 		if t.scheme == "http" && strings.HasPrefix(t.rest, fake.UIControlPath) {
@@ -152,12 +197,17 @@ func AppProxy() http.Handler {
 		}
 		if t.scheme == "https" {
 			pool, err := labCA(t.lab)
-			if err != nil || pool == nil {
+			if host != "" {
+				// A gateway's certificate may come from Consul's Connect CA
+				// (ingress TLS) rather than the lab CA.
+				pool = connectRoots(t.lab, t.node, pool)
+			}
+			if pool == nil {
 				http.Error(w, fmt.Sprintf("lab %s has no CA for https: %v", t.lab, err), http.StatusBadGateway)
 				return
 			}
 			//nolint:gosec // verified against the lab CA in VerifyConnection
-			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, VerifyConnection: verifyChain(pool)}
+			tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, VerifyConnection: verifyChain(pool), ServerName: host}
 		}
 		defer tr.CloseIdleConnections()
 		up := &url.URL{Scheme: t.scheme, Host: addr}
@@ -169,7 +219,11 @@ func AppProxy() http.Handler {
 					pr.Out.URL.RawPath = t.rawRest
 				}
 				pr.Out.Host = addr
+				if host != "" {
+					pr.Out.Host = host
+				}
 				pr.Out.Header.Del("Authorization")
+				pr.Out.Header.Del(webui.UpstreamHostHeader)
 				// The browser-facing host, for apps that build absolute links.
 				for _, h := range []string{"X-Forwarded-Host", "X-Forwarded-Proto"} {
 					if v := pr.In.Header.Get(h); v != "" {
@@ -182,7 +236,7 @@ func AppProxy() http.Handler {
 			// Redirects to the app's own address stay on the browser's origin.
 			ModifyResponse: func(resp *http.Response) error {
 				if loc := resp.Header.Get("Location"); loc != "" {
-					if u, err := url.Parse(loc); err == nil && u.Host == addr {
+					if u, err := url.Parse(loc); err == nil && (u.Host == addr || (host != "" && strings.EqualFold(u.Hostname(), host))) {
 						u.Scheme, u.Host = "", ""
 						resp.Header.Set("Location", u.String())
 					}

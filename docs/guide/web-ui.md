@@ -87,8 +87,9 @@ down. The [lab builder](lab-builder.md) writes and edits lab files.
 ## Open links
 
 Nodes that serve a web UI get **Open** links: the Consul UI on each
-server, the Vault UI on each [Vault server](vault.md), and each
-service's port. The daemon proxies them from inside the
+server, the Vault UI on each [Vault server](vault.md), each
+service's port, and what the [ingress and API gateways](gateways.md#open-links-on-gateways)
+route to. The daemon proxies them from inside the
 lab, so they work with a rootless or remote daemon too.
 
 - With [TLS](acl-and-tls.md#tls), the Consul UI opens over HTTPS with

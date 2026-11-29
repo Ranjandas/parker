@@ -115,6 +115,37 @@ config_entries:
     Rules: [{ Services: [{ Name: api }] }]
 ```
 
+## Open links on gateways
+
+In the [web UI](web-ui.md#open-links), an ingress or API gateway node's
+**Open** card links to what its HTTP listeners route to, so you can open
+the page a caller outside the mesh would see:
+
+- **Ingress gateway:** one link for each service on an HTTP listener,
+  named after the service.
+- **API gateway:** one link for each `http-route` on an HTTP listener,
+  named after the listener and the route's services, such as
+  `http → api`. When a route only matches a path prefix, such as
+  `/v1`, the link opens that path.
+
+Gateways route on the request's Host, so each link sends the Host the
+gateway expects, and shows it under the link. You don't need
+`/etc/hosts` entries:
+
+| Gateway | Host sent |
+|---|---|
+| Ingress, `Hosts: ["*"]` | none: the gateway's address |
+| Ingress, `Hosts` set | the first host. A leading `*.` becomes the service's name, so `*.example.com` sends `web.example.com`. |
+| Ingress, no `Hosts` | Consul's default, `<service>.ingress.consul` (`<service>.ingress.<namespace>.consul` in a namespace) |
+| API gateway | the route's first hostname, else the listener's `Hostname`, else none |
+
+A listener with TLS opens over HTTPS. The link sends that Host as the
+TLS server name too. Parker accepts certificates from the lab's CA
+or from the datacenter's Connect CA, the one ingress gateways get
+their certificates from. TCP, HTTP/2 and gRPC listeners get no link,
+because there is no page to open. Reach them with `parker exec` as shown
+above.
+
 ## Terminating gateways
 
 A terminating gateway lets mesh services reach services that aren't in

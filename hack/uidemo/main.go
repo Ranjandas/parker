@@ -86,7 +86,7 @@ func (f *fake) Version(context.Context, *connect.Request[parkerv1.VersionRequest
 
 func (f *fake) ListLabs(context.Context, *connect.Request[parkerv1.ListLabsRequest]) (*connect.Response[parkerv1.ListLabsResponse], error) {
 	return connect.NewResponse(&parkerv1.ListLabsResponse{Labs: []*parkerv1.LabSummary{
-		{Name: "meshfed", Namespaces: 6, Supervised: true}, {Name: "tgw-failover", Namespaces: 12, Supervised: true}, {Name: "tgw-failover-down", Namespaces: 12, Supervised: true}, {Name: "gateways"}, {Name: "minimal", Namespaces: 3, Supervised: true}, {Name: "partitions"}, {Name: "tgw-failover-ent", Namespaces: 14, Supervised: true}, {Name: "peering-partitions", Namespaces: 8, Supervised: true}, {Name: "fake-chain", Namespaces: 9, Supervised: true}, {Name: "vault-connect-ca", Namespaces: 8, Supervised: true}, {Name: "vault-consul", Namespaces: 5, Supervised: true}}}), nil
+		{Name: "meshfed", Namespaces: 6, Supervised: true}, {Name: "tgw-failover", Namespaces: 12, Supervised: true}, {Name: "tgw-failover-down", Namespaces: 12, Supervised: true}, {Name: "gateways", Namespaces: 6, Supervised: true}, {Name: "minimal", Namespaces: 3, Supervised: true}, {Name: "partitions"}, {Name: "tgw-failover-ent", Namespaces: 14, Supervised: true}, {Name: "peering-partitions", Namespaces: 8, Supervised: true}, {Name: "fake-chain", Namespaces: 9, Supervised: true}, {Name: "vault-connect-ca", Namespaces: 8, Supervised: true}, {Name: "vault-consul", Namespaces: 5, Supervised: true}}}), nil
 }
 
 func (f *fake) Status(_ context.Context, r *connect.Request[parkerv1.StatusRequest]) (*connect.Response[parkerv1.StatusResponse], error) {
@@ -100,12 +100,12 @@ func (f *fake) Status(_ context.Context, r *connect.Request[parkerv1.StatusReque
 				Namespace: true, Role: role, Dc: "dc1", MembersAlive: 3, MembersTotal: 3, Processes: []*parkerv1.ProcessStatus{proc("consul", int32(3100+i), true, 0)}})
 		}
 		return connect.NewResponse(st), nil
-	case "tgw-failover", "tgw-failover-ent", "peering-partitions", "fake-chain", "vault-connect-ca", "vault-consul":
+	case "tgw-failover", "tgw-failover-ent", "peering-partitions", "fake-chain", "vault-connect-ca", "vault-consul", "gateways":
 		return f.allUp(r.Msg.Lab, "")
 	case "tgw-failover-down":
 		// dc1's terminating gateway is stopped: web's calls fail over.
 		return f.allUp(r.Msg.Lab, "dc1-terminating")
-	case "partitions", "gateways":
+	case "partitions":
 		return connect.NewResponse(&parkerv1.StatusResponse{Lab: r.Msg.Lab}), nil
 	}
 	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no lab %q", r.Msg.Lab))

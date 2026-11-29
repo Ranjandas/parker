@@ -48,6 +48,9 @@ type Link struct {
 	Path   string
 	// Token signs in to it (the Consul UI's initial management token).
 	Token string
+	// Host is the Host header to send: an ingress or API gateway routes
+	// on it. "" sends the node's address.
+	Host string
 }
 
 // The node that stands for clients outside the lab (browsers, curl),
@@ -159,12 +162,26 @@ type entry struct {
 		Name     string
 		Port     int
 		Protocol string
-		Services []struct{ Name string }
+		Hostname string // api-gateway
+		Services []struct {
+			Name      string
+			Namespace string
+			Hosts     []string
+		}
+		TLS *struct {
+			Enabled      bool              // ingress-gateway
+			Certificates []json.RawMessage // api-gateway
+		}
 	}
-	Services []struct{ Name string } // terminating-gateway, tcp-route
-	Parents  []struct{ Kind, Name string }
-	Rules    []struct {
+	TLS       struct{ Enabled bool }  // ingress-gateway
+	Services  []struct{ Name string } // terminating-gateway, tcp-route
+	Parents   []struct{ Kind, Name, SectionName string }
+	Hostnames []string // http-route
+	Rules     []struct {
 		Services []struct{ Name string }
+		Matches  []struct {
+			Path struct{ Match, Value string }
+		}
 	}
 	// mesh: the peering control plane goes through mesh gateways.
 	Peering struct{ PeerThroughMeshGateways bool }
@@ -456,6 +473,13 @@ func Build(f *spec.File) *Graph {
 					}
 				}
 			}
+		}
+	}
+
+	for _, l := range gatewayLinks(entries) {
+		gw, ok := gateways[key(l.at, l.gateway)]
+		if n := byName[gw]; ok && n != nil {
+			n.Links = append(n.Links, l.Link)
 		}
 	}
 

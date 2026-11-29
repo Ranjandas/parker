@@ -563,8 +563,8 @@ function openSection(nodeName, wrap) {
   const links = (gn && gn.links) || [];
   if (!links.length) return "";
   const rows = links.map((l) => `<div class="app-row">
-      <button class="app-l" data-act="open" data-sel="${esc(nodeName)}" data-port="${l.port}" data-scheme="${esc(l.scheme || "http")}" data-path="${esc(l.path || "/")}">
-        <span><b>${esc(l.name)}</b><small>${esc(nodeName)}:${l.port}${esc(l.path || "/")}${l.scheme === "https" ? " · TLS" : ""}</small></span><span class="go" aria-hidden="true">↗</span></button>
+      <button class="app-l" data-act="open" data-sel="${esc(nodeName)}" data-port="${l.port}" data-scheme="${esc(l.scheme || "http")}" data-path="${esc(l.path || "/")}" data-host="${esc(l.host || "")}">
+        <span><b>${esc(l.name)}</b><small title="${l.host ? `Sent to ${esc(nodeName)}:${l.port} with Host: ${esc(l.host)}` : ""}">${esc(l.host || nodeName)}:${l.port}${esc(l.path || "/")}${l.scheme === "https" ? " · TLS" : ""}</small></span><span class="go" aria-hidden="true">↗</span></button>
       ${l.token ? `<button class="btn sm ghost" data-act="copytoken" data-token="${esc(l.token)}" title="Copy the token to sign in to the UI">Copy token</button>` : ""}</div>`).join("");
   return wrap(`<div class="apps">${rows}</div>`);
 }
@@ -576,7 +576,7 @@ async function openApp(btn) {
   try {
     const r = await fetch("/ui/open", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lab: S.route.lab, node: btn.dataset.sel, port: +btn.dataset.port, scheme: btn.dataset.scheme, path: btn.dataset.path }),
+      body: JSON.stringify({ lab: S.route.lab, node: btn.dataset.sel, port: +btn.dataset.port, scheme: btn.dataset.scheme, path: btn.dataset.path, host: btn.dataset.host || undefined }),
     });
     if (r.status === 401) { if (win) win.close(); signedOut(); return; }
     if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);

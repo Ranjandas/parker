@@ -174,6 +174,9 @@ func linksOf(t *testing.T, g *Graph, name string) []string {
 		if l.Token != "" {
 			s += " token"
 		}
+		if l.Host != "" {
+			s += " host=" + l.Host
+		}
 		out = append(out, s)
 	}
 	return out
@@ -193,10 +196,33 @@ func TestLinks(t *testing.T) {
 	v := build(t, "vault.yaml")
 	want(t, "vault tls", linksOf(t, v, "east-vault-1"), "Vault UI https:8200/ui/ token")
 	want(t, "vault", linksOf(t, v, "west-vault-1"), "Vault UI http:8200/ui/ token")
-	// Gateways register no service ports of their own here.
-	if l := linksOf(t, build(t, "gateways.yaml"), "dc1-ingress"); len(l) != 0 {
-		t.Errorf("gateway links %q", l)
+	// Ingress and API gateways link to what their HTTP listeners route to.
+	gw := build(t, "gateways.yaml")
+	want(t, "ingress", linksOf(t, gw, "dc1-ingress"), "api http:8080/")
+	want(t, "api gateway", linksOf(t, gw, "dc1-edge"), "http → api http:8081/")
+	want(t, "terminating", linksOf(t, gw, "dc1-terminating"))
+}
+
+// Gateway links carry the Host the gateway routes on, the route's path,
+// and https on TLS listeners; TCP listeners and wildcard services get none.
+func TestGatewayLinks(t *testing.T) {
+	f, err := spec.Load(filepath.Join("testdata", "gateway-links.yaml"), nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	low, err := expand.Expand(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := Build(low)
+	want(t, "ingress", linksOf(t, g, "dc1-ingress"),
+		"api http:8080/ host=api.ingress.consul",
+		"web http:8080/ host=web.example.com",
+		"api https:8443/ host=api.example.com")
+	want(t, "api gateway", linksOf(t, g, "dc1-edge"),
+		"http → api http:8081/v1",
+		"http → web http:8081/ host=web.example.com",
+		"https → web https:8444/ host=web.example.com")
 }
 
 // An external service is on several dcs' LANs: web reaches it through its
