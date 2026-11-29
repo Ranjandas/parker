@@ -1126,13 +1126,14 @@
           "enum": [
             "consul",
             "envoy",
-            "fake"
+            "fake",
+            "vault"
           ],
-          "description": "Only picks one kind of process: consul, envoy or fake; default all."
+          "description": "Only picks one kind of process: consul, envoy, fake or vault;\ndefault all."
         },
         "process": {
           "type": "string",
-          "description": "Process picks one process on the nodes by name (web-sidecar,\nconsul, web); default all of them."
+          "description": "Process picks one process on the nodes by name (web-sidecar,\nconsul, web, vault); default all of them."
         },
         "loggers": {
           "additionalProperties": {

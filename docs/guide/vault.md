@@ -53,7 +53,7 @@ cluster both called `east`. That keeps [selectors](selectors.md) short:
 | `dev` | off | Run one server in dev mode: in memory, unsealed, no init. Its data is gone when it stops. |
 | `ui` | `true` | Serve the Vault web UI, linked from the [web UI](web-ui.md#open-links). |
 | `tls` | off | Serve the API over HTTPS, with a certificate from the lab's CA. See [TLS](#tls). |
-| `log_level` | `info` | `trace`, `debug`, `info`, `warn` or `error`. |
+| `log_level` | `info` | `trace`, `debug`, `info`, `warn` or `error`. Change it while the lab runs with [log levels](log-levels.md). |
 | `config` | | Merged into every server's configuration as is, in Vault's JSON form. |
 | `subnet` | `10.<64+n>.0.0/24`, or a free subnet when that one is in use | The cluster's LAN. An explicit subnet never moves. |
 | `seal` | | `{transit: CLUSTER}` auto-unseals the servers with another Vault cluster of the lab; see [Transit auto-unseal](#transit-auto-unseal). Leave it out to unseal with keys. |

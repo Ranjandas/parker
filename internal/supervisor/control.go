@@ -286,3 +286,21 @@ func (h *Handle) UpgradeNode(ctx context.Context, node, product, version, bin st
 	}
 	return h.startProcs(ctx, hit)
 }
+
+// Signal sends sig to one running process of the node (not its group).
+func (h *Handle) Signal(node, name string, sig syscall.Signal) error {
+	p := h.procs[node+"/"+name]
+	if p == nil {
+		return fmt.Errorf("%s has no supervised process %s", node, name)
+	}
+	p.mu.Lock()
+	pid, alive, paused := p.pid, p.alive, p.paused
+	p.mu.Unlock()
+	if !alive || pid <= 0 {
+		return fmt.Errorf("%s/%s isn't running", node, name)
+	}
+	if paused {
+		return fmt.Errorf("%s/%s is paused", node, name)
+	}
+	return syscall.Kill(pid, sig)
+}
