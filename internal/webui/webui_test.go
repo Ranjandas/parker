@@ -18,13 +18,14 @@ import (
 
 // fakeAPI records what reached the API.
 type fakeAPI struct {
-	path, raw, query, auth, cookie string
-	calls                          int
+	path, raw, query, auth, cookie, upHost string
+	calls                                  int
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.calls++
 	f.path, f.auth, f.cookie = r.URL.Path, r.Header.Get("Authorization"), r.Header.Get("Cookie")
+	f.upHost = r.Header.Get(UpstreamHostHeader)
 	f.raw, f.query = r.URL.EscapedPath(), r.URL.RawQuery
 	_, _ = io.WriteString(w, `{"labs":[]}`)
 }
@@ -299,6 +300,51 @@ func TestOpenApp(t *testing.T) {
 	// Its cookie is no good on another app.
 	if w := doURL(h, "GET", "http://web-8080--meshfed.parker.localhost/", map[string]string{"Cookie": appCookie}); w.Code != http.StatusUnauthorized {
 		t.Errorf("app cookie on another app: %d", w.Code)
+	}
+}
+
+// A gateway link carries the Host the gateway routes on: each Host gets an
+// origin of its own, and the app proxy is told the Host, never by the
+// browser.
+func TestOpenGatewayApp(t *testing.T) {
+	h, api := newTest(t)
+	cookie := login(t, h)
+	for _, bad := range []string{"API.example.com", "a.example.com:80", "a b", "-a.example.com"} {
+		body := `{"lab":"l","node":"gw","port":8080,"scheme":"http","host":"` + bad + `"}`
+		if code, _ := openApp(t, h, cookie, body); code != http.StatusBadRequest {
+			t.Errorf("host %q: %d", bad, code)
+		}
+	}
+	signIn := func(host string) string {
+		t.Helper()
+		_, link := openApp(t, h, cookie, `{"lab":"gateways","node":"dc1-ingress","port":8080,"scheme":"http","host":"`+host+`"}`)
+		u, _ := url.Parse(link)
+		w := doURL(h, "GET", link, nil)
+		if w.Code != http.StatusSeeOther || !IsAppHost(u.Host) {
+			t.Fatalf("%s: %d %q", host, w.Code, link)
+		}
+		c := w.Result().Cookies()[0]
+		return "http://" + u.Host + " " + c.Name + "=" + c.Value
+	}
+	api1, web := signIn("api.ingress.consul"), signIn("web.example.com")
+	if strings.Fields(api1)[0] == strings.Fields(web)[0] {
+		t.Fatalf("one origin for two hosts: %s", api1)
+	}
+	if !strings.HasPrefix(api1, "http://dc1-ingress-8080-h") {
+		t.Errorf("origin %s", api1)
+	}
+	f := strings.Fields(web)
+	w := doURL(h, "GET", f[0]+"/", map[string]string{"Cookie": f[1], UpstreamHostHeader: "evil.example"})
+	if w.Code != 200 || api.upHost != "web.example.com" || api.path != "/app/gateways/dc1-ingress/http/8080/" {
+		t.Errorf("forwarded: %d host %q path %q", w.Code, api.upHost, api.path)
+	}
+	// Apps without a Host never pass one on, whatever the browser sends.
+	_, link := openApp(t, h, cookie, `{"lab":"meshfed","node":"web","port":8080,"scheme":"http"}`)
+	u, _ := url.Parse(link)
+	c := doURL(h, "GET", link, nil).Result().Cookies()[0]
+	doURL(h, "GET", "http://"+u.Host+"/", map[string]string{"Cookie": c.Name + "=" + c.Value, UpstreamHostHeader: "evil.example"})
+	if api.upHost != "" {
+		t.Errorf("browser's host header passed on: %q", api.upHost)
 	}
 }
 

@@ -1,0 +1,46 @@
+parker: v1alpha1
+name: gwlinks
+versions: { consul: 1.22.7, envoy: 1.35.12 }
+consul:
+  datacenters:
+    dc1:
+      servers: 1
+      gateways:
+        ingress:
+          entry:
+            Listeners:
+              - Port: 8080
+                Protocol: http
+                Services:
+                  - { Name: api }
+                  - { Name: web, Hosts: ["*.example.com"] }
+                  - { Name: "*" }
+              - { Port: 8443, Protocol: http, TLS: { Enabled: true }, Services: [{ Name: api, Hosts: ["api.example.com:8443"] }] }
+              - { Port: 9000, Protocol: tcp, Services: [{ Name: db }] }
+        edge:
+          kind: api
+          entry:
+            Listeners:
+              - { Name: http, Port: 8081, Protocol: http }
+              - { Name: https, Port: 8444, Protocol: http, Hostname: "*.edge.test", TLS: { Certificates: [{ Kind: file-system-certificate, Name: edge }] } }
+              - { Name: raw, Port: 9001, Protocol: tcp }
+      nodes:
+        api: { service: { port: 9090, connect: sidecar } }
+        web: { service: { port: 9091, connect: sidecar } }
+        db: { service: { port: 5432, connect: sidecar } }
+      config_entries:
+        - { Kind: service-defaults, Name: api, Protocol: http }
+        - { Kind: service-defaults, Name: web, Protocol: http }
+        - Kind: http-route
+          Name: to-api
+          Parents: [{ Kind: api-gateway, Name: edge, SectionName: http }]
+          Rules: [{ Matches: [{ Path: { Match: prefix, Value: /v1 } }], Services: [{ Name: api }] }]
+        - Kind: http-route
+          Name: to-web
+          Parents: [{ Kind: api-gateway, Name: edge }]
+          Hostnames: [web.example.com]
+          Rules: [{ Services: [{ Name: web }] }]
+        - Kind: tcp-route
+          Name: to-db
+          Parents: [{ Kind: api-gateway, Name: edge, SectionName: raw }]
+          Services: [{ Name: db }]

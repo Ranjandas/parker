@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Ranjandas/parker/internal/lab"
+	"github.com/Ranjandas/parker/internal/webui"
 )
 
 // appLab writes a lab whose node "web" sits on loopback, so a test server
@@ -102,6 +103,52 @@ func TestAppProxyHTTPSWithLabCA(t *testing.T) {
 	AppProxy().ServeHTTP(w, httptest.NewRequest("GET", "/app/p/web/https/"+port+"/", nil))
 	if w.Code != 200 || w.Body.String() != "consul ui" {
 		t.Errorf("with CA: %d %q", w.Code, w.Body)
+	}
+}
+
+// Gateway links send the Host the gateway routes on, and the TLS server
+// name with it; the header that carries it goes no further.
+func TestAppProxyGatewayHost(t *testing.T) {
+	appLab(t, "")
+	var got *http.Request
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		if r.URL.Path == "/old" {
+			http.Redirect(w, r, "http://web.example.com/new", http.StatusFound)
+			return
+		}
+		_, _ = io.WriteString(w, "via gateway")
+	}))
+	defer up.Close()
+	port := portOf(t, up.URL)
+	get := func(path, host string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/app/p/web/http/"+port+path, nil)
+		r.Header.Set(webui.UpstreamHostHeader, host)
+		w := httptest.NewRecorder()
+		AppProxy().ServeHTTP(w, r)
+		return w
+	}
+	if w := get("/", "web.example.com"); w.Code != 200 || got.Host != "web.example.com" || got.Header.Get(webui.UpstreamHostHeader) != "" {
+		t.Errorf("%d host %q header %q", w.Code, got.Host, got.Header.Get(webui.UpstreamHostHeader))
+	}
+	if loc := get("/old", "web.example.com").Header().Get("Location"); loc != "/new" {
+		t.Errorf("location %q", loc)
+	}
+	if w := get("/", "Evil:80"); w.Code != http.StatusBadRequest {
+		t.Errorf("bad host: %d", w.Code)
+	}
+
+	tlsUp := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.TLS.ServerName+" "+r.Host)
+	}))
+	defer tlsUp.Close()
+	appLab(t, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tlsUp.Certificate().Raw})))
+	r := httptest.NewRequest("GET", "/app/p/web/https/"+portOf(t, tlsUp.URL)+"/", nil)
+	r.Header.Set(webui.UpstreamHostHeader, "api.example.com")
+	w := httptest.NewRecorder()
+	AppProxy().ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != "api.example.com api.example.com" {
+		t.Errorf("tls: %d %q", w.Code, w.Body)
 	}
 }
 

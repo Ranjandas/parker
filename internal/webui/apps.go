@@ -46,7 +46,19 @@ type AppTarget struct {
 	Node   string `json:"node"`
 	Port   int    `json:"port"`
 	Scheme string `json:"scheme"`
+	// Host is the Host header for the app (an ingress or API gateway
+	// routes on it); "" sends the node's address.
+	Host string `json:"host,omitempty"`
 }
+
+// UpstreamHostHeader carries an app's Host from the UI to the daemon's app
+// proxy, which sends it on as the request's Host (and TLS server name).
+const UpstreamHostHeader = "X-Parker-Upstream-Host"
+
+// ValidHost tells whether h is a lowercase hostname without a port.
+func ValidHost(h string) bool { return len(h) <= 253 && upstreamHostRe.MatchString(h) }
+
+var upstreamHostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
 func (t AppTarget) check() error {
 	if !nameRe.MatchString(t.Lab) || !nameRe.MatchString(t.Node) {
@@ -58,21 +70,30 @@ func (t AppTarget) check() error {
 	if t.Scheme != "http" && t.Scheme != "https" {
 		return fmt.Errorf("scheme %q: want http or https", t.Scheme)
 	}
+	if t.Host != "" && !ValidHost(t.Host) {
+		return fmt.Errorf("host %q: want a lowercase hostname", t.Host)
+	}
 	return nil
 }
 
 // label is the app's host label: readable when it fits in a DNS label, a
 // hash of the target when not. Names never hold "--", so the readable form
-// can't collide.
+// can't collide. Apps behind one gateway port differ by Host, so a Host
+// adds "-h" and a short hash of it: one origin (and cookie) per app.
 func (t AppTarget) label() string {
-	l := fmt.Sprintf("%s-%d--%s", t.Node, t.Port, t.Lab)
+	port := strconv.Itoa(t.Port)
 	if t.Scheme == "https" {
-		l = fmt.Sprintf("%s-%ds--%s", t.Node, t.Port, t.Lab)
+		port += "s"
 	}
+	if t.Host != "" {
+		sum := sha256.Sum256([]byte(t.Host))
+		port += "-h" + hex.EncodeToString(sum[:3])
+	}
+	l := fmt.Sprintf("%s-%s--%s", t.Node, port, t.Lab)
 	if len(l) <= 63 {
 		return l
 	}
-	sum := sha256.Sum256([]byte(t.Scheme + "://" + t.Lab + "/" + t.Node + ":" + strconv.Itoa(t.Port)))
+	sum := sha256.Sum256([]byte(t.Scheme + "://" + t.Lab + "/" + t.Node + ":" + strconv.Itoa(t.Port) + "/" + t.Host))
 	return "app-" + hex.EncodeToString(sum[:12])
 }
 
@@ -128,7 +149,7 @@ func (h *Handler) open(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-		http.Error(w, "want JSON {lab, node, port, scheme, path}", http.StatusBadRequest)
+		http.Error(w, "want JSON {lab, node, port, scheme, path, host}", http.StatusBadRequest)
 		return
 	}
 	if err := body.check(); err != nil {
@@ -219,6 +240,10 @@ func (h *Handler) app(w http.ResponseWriter, r *http.Request) {
 		proto = "https"
 	}
 	r2.Header.Set("X-Forwarded-Proto", proto)
+	r2.Header.Del(UpstreamHostHeader)
+	if s.target.Host != "" {
+		r2.Header.Set(UpstreamHostHeader, s.target.Host)
+	}
 	// The app keeps its own cookies; Parker's stays here.
 	r2.Header.Del("Cookie")
 	for _, c := range r.Cookies() {
