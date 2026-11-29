@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -55,6 +56,7 @@ func TestTerminalScriptsServed(t *testing.T) {
 	h, _ := newTest(t)
 	for f, want := range map[string]string{
 		"/term.js":                         "ParkerTerm",
+		"/termpanel.js":                    "const TP",
 		"/vendor/xterm/xterm.js":           "Terminal",
 		"/vendor/xterm/xterm.css":          ".xterm",
 		"/vendor/xterm/addon-fit.js":       "FitAddon",
@@ -64,6 +66,40 @@ func TestTerminalScriptsServed(t *testing.T) {
 		w := do(h, "GET", f, "", nil)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("%s: %d", f, w.Code)
+		}
+	}
+}
+
+// The page loads the engine before term.js, and the panel after app.js
+// (it uses app.js's state and dialogs; app.js calls it only once running).
+func TestIndexLoadsTerminal(t *testing.T) {
+	h, _ := newTest(t)
+	page := do(h, "GET", "/", "", nil).Body.String()
+	order := []string{`href="vendor/xterm/xterm.css"`, `src="vendor/xterm/xterm.js"`, `src="vendor/xterm/addon-fit.js"`, `src="term.js"`, `src="app.js"`, `src="termpanel.js"`}
+	at := -1
+	for _, s := range order {
+		i := strings.Index(page, s)
+		if i < 0 {
+			t.Fatalf("index.html doesn't load %s", s)
+		}
+		if i < at {
+			t.Errorf("index.html loads %s too early", s)
+		}
+		at = i
+	}
+}
+
+// Every script of the page parses (node --check), so a typo can't blank
+// the UI. Skipped without node.
+func TestScriptsParse(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	files, _ := filepath.Glob(filepath.Join("static", "*.js"))
+	for _, f := range files {
+		if out, err := exec.Command(node, "--check", f).CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", f, err, out)
 		}
 	}
 }

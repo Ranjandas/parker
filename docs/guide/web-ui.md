@@ -118,10 +118,35 @@ another window. Each is the shell `parker exec LAB NODE` gives you: root,
 in the node's network, with its prompt, its history and the `consul`
 CLI pointed at its agent.
 
+![The terminal docked under a node page, with shells on three nodes in tabs](../assets/img/terminal-dark.webp)
+
+- **Open a shell.** On a node page, or in the topology's node panel,
+  click **Terminal**. If that node already has a tab, it takes you there;
+  Shift-click opens another shell on it. **Copy command** copies
+  `parker exec LAB NODE` for your own terminal.
+- **Any node, from anywhere.** **+** in the panel lists the lab's nodes
+  by datacenter. Type to filter, then press Enter (Shift+Enter for
+  another shell on a node that has one).
+- **One panel, every page.** The panel stays open as you move between
+  the overview, the topology and node pages. Each shell is a tab; a dot
+  on a tab means new output you haven't seen.
+- **Dock, float, pop out, hide.** Docked, it sits under the page: drag
+  its top edge to resize it. Floating, it sits over the page: drag its
+  title to move it and its corner to resize it. Pop it out to its own
+  window, or hide it to a bar while the shells keep running. The
+  **Terminal** button in the top bar, or Ctrl+\`, shows and hides it. The
+  browser remembers where you left it.
+- **When a shell exits**, its tab keeps the output and offers a new
+  shell on the same node.
+- **On a phone** the panel opens full screen.
+
+### Where it's on, and how long shells live
+
 - **Where it's on.** `parker ui` always has it: the UI is yours, on your
   own machine, and gives no more than `parker exec` already does. The
   UI a daemon serves on `--listen` can be reached from other machines,
-  so there it's off unless the daemon runs with `--terminal`.
+  so there it's off unless the daemon runs with `--terminal`; its
+  **Terminal** buttons show a lock and say how to turn it on.
 - **Signing in.** It uses the UI's own sign-in, and only answers pages
   from the UI itself.
 - **Reloading the page.** A shell keeps running for 5 minutes with no

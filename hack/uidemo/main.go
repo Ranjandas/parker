@@ -308,6 +308,7 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:8090", "address")
 	token := flag.String("token", "demo", "sign-in token")
 	examples := flag.String("examples", "examples", "the repository's examples directory")
+	terminal := flag.Bool("terminal", true, "give the terminal local bash shells (false: the terminal is off)")
 	flag.Parse()
 	api := http.NewServeMux()
 	api.Handle(parkerv1connect.NewParkerServiceHandler(&fake{broken: true, examples: *examples, faults: map[string]parkerfake.Faults{}}))
@@ -317,7 +318,11 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Printf("open http://%s/#token=%s\n", ln.Addr(), *token)
-	srv := &http.Server{Handler: webui.New(webui.Options{API: api, Token: *token, Where: "demo (fake daemon)", Version: "demo", Up: fakeUp}), ReadHeaderTimeout: 10 * time.Second}
+	o := webui.Options{API: api, Token: *token, Where: "demo (fake daemon)", Version: "demo", Up: fakeUp}
+	if *terminal {
+		o.Shells = demoShells
+	}
+	srv := &http.Server{Handler: webui.New(o), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.Serve(ln))
 }
 
