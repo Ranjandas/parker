@@ -176,10 +176,11 @@ type LogLevelStep struct {
 	// Level is trace, debug, info, warn or error (critical and off for
 	// Envoy only).
 	Level string `yaml:"level,omitempty" json:"level,omitempty" jsonschema:"enum=trace,enum=debug,enum=info,enum=warn,enum=error,enum=critical,enum=off"`
-	// Only picks one kind of process: consul, envoy or fake; default all.
-	Only string `yaml:"only,omitempty" json:"only,omitempty" jsonschema:"enum=consul,enum=envoy,enum=fake"`
+	// Only picks one kind of process: consul, envoy, fake or vault;
+	// default all.
+	Only string `yaml:"only,omitempty" json:"only,omitempty" jsonschema:"enum=consul,enum=envoy,enum=fake,enum=vault"`
 	// Process picks one process on the nodes by name (web-sidecar,
-	// consul, web); default all of them.
+	// consul, web, vault); default all of them.
 	Process string `yaml:"process,omitempty" json:"process,omitempty"`
 	// Loggers sets single Envoy loggers: {upstream: trace, http: debug}.
 	Loggers map[string]string `yaml:"loggers,omitempty" json:"loggers,omitempty"`

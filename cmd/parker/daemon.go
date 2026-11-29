@@ -775,7 +775,7 @@ func logsCmd() *cobra.Command {
 	c.Flags().IntVarP(&lines, "lines", "n", 50, "lines to print first (-1 for all)")
 	c.Flags().StringVar(&level, "level", "", "change the log level first: trace, debug, info, warn, error (critical, off: Envoy), reset or show")
 	c.Flags().StringArrayVar(&loggers, "logger", nil, "change one Envoy logger: NAME=LEVEL (upstream=trace); repeatable or comma-separated")
-	c.Flags().StringVar(&only, "only", "", "with --level: only consul, envoy or fake processes")
+	c.Flags().StringVar(&only, "only", "", "with --level: only consul, envoy, fake or vault processes")
 	return c
 }
 

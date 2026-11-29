@@ -183,7 +183,7 @@ and [log levels](log-levels.md).
 | `-n`, `--lines` | Lines to print first; default 50, `-1` for all. |
 | `--level` | Change the log level first: `trace`, `debug`, `info`, `warn`, `error` (`critical`, `off`: Envoy), `reset` or `show`. |
 | `--logger` | Change one Envoy logger, `NAME=LEVEL`. Repeatable or comma-separated. |
-| `--only` | With `--level`: only `consul`, `envoy` or `fake` processes. |
+| `--only` | With `--level`: only `consul`, `envoy`, `fake` or `vault` processes. |
 
 ### parker call
 

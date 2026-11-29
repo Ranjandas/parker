@@ -14,8 +14,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/Ranjandas/parker/internal/expand"
 	"github.com/Ranjandas/parker/internal/fake"
 	"github.com/Ranjandas/parker/internal/netsetup"
 	"github.com/Ranjandas/parker/internal/spec"
@@ -27,12 +29,13 @@ const (
 	LevelConsul = "consul"
 	LevelEnvoy  = "envoy"
 	LevelFake   = "fake"
+	LevelVault  = "vault"
 )
 
 // LevelTarget is one process whose log level can change at runtime.
 type LevelTarget struct {
 	Node, Process string
-	// Kind is consul, envoy or fake.
+	// Kind is consul, envoy, fake or vault.
 	Kind string
 	// Admin is an Envoy's admin address (host:port).
 	Admin string
@@ -41,8 +44,9 @@ type LevelTarget struct {
 }
 
 // LevelTargets are the node's processes whose log level can change: its
-// Consul agent, its Envoys (sidecars, gateways, a dataplane's Envoy) and
-// its fake services. consul-dataplane's own level is fixed at start.
+// Consul agent, its Envoys (sidecars, gateways, a dataplane's Envoy), its
+// fake services and a Vault server. consul-dataplane's own level is fixed
+// at start.
 func LevelTargets(low *spec.File, node string) []LevelTarget {
 	n := low.Nodes[node]
 	if n == nil {
@@ -77,6 +81,19 @@ func LevelTargets(low *spec.File, node string) []LevelTarget {
 					t.Start = strings.ToLower(l)
 				}
 			}
+		case isVaultServer(n, p):
+			t.Kind = LevelVault
+			if vaultDev(p) {
+				t.Start = flagValue(p.Run, "-log-level", "--log-level", "info")
+			} else {
+				var cfg map[string]any
+				if json.Unmarshal([]byte(n.Files[expand.VaultConfigFile]), &cfg) == nil {
+					if l, ok := cfg["log_level"].(string); ok && l != "" {
+						t.Start = l
+					}
+				}
+			}
+			t.Start = vaultWord(t.Start)
 		default:
 			admin := envoyAdmin(p.Run)
 			if admin == "" {
@@ -88,6 +105,17 @@ func LevelTargets(low *spec.File, node string) []LevelTarget {
 		out = append(out, t)
 	}
 	return out
+}
+
+// isVaultServer: p is the vault server of a Vault node.
+func isVaultServer(n *spec.RawNode, p *spec.Process) bool {
+	return n.Labels != nil && n.Labels.Product == expand.ProductVault &&
+		len(p.Run) > 1 && filepath.Base(p.Run[0]) == "vault" && p.Run[1] == "server"
+}
+
+// vaultDev: a dev server, which has no configuration file.
+func vaultDev(p *spec.Process) bool {
+	return slices.Contains(p.Run, "-dev") || slices.Contains(p.Run, "--dev")
 }
 
 // envoyAdmin finds an Envoy's admin address in a command line: consul
@@ -122,11 +150,11 @@ func flagValue(run spec.Command, a, b, def string) string {
 // LogLevel changes (or, for an empty step, reads) the log levels of the
 // processes on node and returns a line per process.
 func (l *ScenarioLab) LogLevel(ctx context.Context, node string, st *spec.LogLevelStep) ([]string, error) {
-	return SetLogLevels(ctx, l.Low, node, st)
+	return SetLogLevels(ctx, l.Low, l.Handle, node, st)
 }
 
 // SetLogLevels applies a log_level step to one node.
-func SetLogLevels(ctx context.Context, low *spec.File, node string, st *spec.LogLevelStep) ([]string, error) {
+func SetLogLevels(ctx context.Context, low *spec.File, h *supervisor.Handle, node string, st *spec.LogLevelStep) ([]string, error) {
 	all := LevelTargets(low, node)
 	var ts []LevelTarget
 	for _, t := range all {
@@ -158,7 +186,7 @@ func SetLogLevels(ctx context.Context, low *spec.File, node string, st *spec.Log
 	var lines []string
 	var errs []error
 	for _, t := range ts {
-		got, err := setLevel(ctx, low, t, st)
+		got, err := setLevel(ctx, low, h, t, st)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", node, t.Process, err))
 			continue
@@ -168,7 +196,7 @@ func SetLogLevels(ctx context.Context, low *spec.File, node string, st *spec.Log
 	return lines, errors.Join(errs...)
 }
 
-func setLevel(ctx context.Context, low *spec.File, t LevelTarget, st *spec.LogLevelStep) (string, error) {
+func setLevel(ctx context.Context, low *spec.File, h *supervisor.Handle, t LevelTarget, st *spec.LogLevelStep) (string, error) {
 	level := st.Level
 	if st.Reset {
 		level = t.Start
@@ -182,6 +210,8 @@ func setLevel(ctx context.Context, low *spec.File, t LevelTarget, st *spec.LogLe
 		return fake.ControlLogLevel(ctx, sock, level, false)
 	case LevelConsul:
 		return consulLevel(ctx, low, t, level)
+	case LevelVault:
+		return vaultLevel(ctx, low, h, t, level)
 	case LevelEnvoy:
 		loggers := st.Loggers
 		if st.Reset {
@@ -300,7 +330,6 @@ func envoyWord(l string) string {
 // level most loggers have plus the exceptions: "info (upstream: trace)".
 func SummarizeEnvoyLoggers(body string) string {
 	levels := map[string]string{}
-	count := map[string]int{}
 	for _, line := range strings.Split(body, "\n") {
 		k, v, ok := strings.Cut(strings.TrimSpace(line), ": ")
 		if !ok || k == "" || strings.Contains(k, " ") {
@@ -311,10 +340,19 @@ func SummarizeEnvoyLoggers(body string) string {
 			v = "warn"
 		}
 		levels[k] = v
-		count[v]++
 	}
 	if len(levels) == 0 {
 		return strings.TrimSpace(body)
+	}
+	return summarizeLevels(levels)
+}
+
+// summarizeLevels is the level most loggers have plus the exceptions:
+// "info (upstream: trace)", or "info (60 loggers)" when all agree.
+func summarizeLevels(levels map[string]string) string {
+	count := map[string]int{}
+	for _, v := range levels {
+		count[v]++
 	}
 	most, n := "", -1
 	for _, l := range slices.Sorted(maps.Keys(count)) {
@@ -336,4 +374,100 @@ func SummarizeEnvoyLoggers(body string) string {
 		s = most + " (" + strings.Join(odd, ", ") + ")"
 	}
 	return s
+}
+
+// vaultLevel changes a Vault server's level. A server with a
+// configuration file gets log_level there and a SIGHUP, which Vault
+// reloads it on: that works sealed or standby, and outlives a restart,
+// until a reset or the next up. A dev server has no file, so its
+// sys/loggers API changes it until it restarts.
+func vaultLevel(ctx context.Context, low *spec.File, h *supervisor.Handle, t LevelTarget, level string) (string, error) {
+	if level == "critical" || level == "off" {
+		return "", fmt.Errorf("vault has no %s level", level)
+	}
+	p := low.Nodes[t.Node].Processes[t.Process]
+	if vaultDev(p) {
+		if level != "" {
+			if err := vaultDo(ctx, low, t.Node, http.MethodPost, "/v1/sys/loggers", map[string]string{"level": level}, nil); err != nil {
+				return "", vaultLoggersHint(err)
+			}
+		}
+		got, err := vaultLoggers(ctx, low, t.Node)
+		if err != nil {
+			return "", vaultLoggersHint(err)
+		}
+		return got, nil
+	}
+	path := filepath.Join(supervisor.NodeDir(RunDir(low.Name), t.Node), expand.VaultConfigFile)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	if level == "" {
+		var cfg map[string]any
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
+		}
+		l, _ := cfg["log_level"].(string)
+		if l == "" {
+			l = "info"
+		}
+		return vaultWord(l), nil
+	}
+	if h == nil {
+		return "", errors.New("needs the lab's supervisor")
+	}
+	out, err := withLogLevel(b, level)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	if err := supervisor.WritePrivate(path, out); err != nil {
+		return "", err
+	}
+	if err := h.Signal(t.Node, t.Process, syscall.SIGHUP); err != nil {
+		return "", fmt.Errorf("reload: %w", err)
+	}
+	return level + " (reloaded)", nil
+}
+
+// vaultLoggers summarises sys/loggers: the level of each of the server's
+// loggers.
+func vaultLoggers(ctx context.Context, low *spec.File, node string) (string, error) {
+	var r struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := vaultDo(ctx, low, node, http.MethodGet, "/v1/sys/loggers", nil, &r); err != nil {
+		return "", err
+	}
+	levels := map[string]string{}
+	for k, v := range r.Data {
+		if l, ok := v.(string); ok {
+			levels[k] = vaultWord(l)
+		}
+	}
+	if len(levels) == 0 {
+		return "unknown", nil
+	}
+	return summarizeLevels(levels), nil
+}
+
+// vaultLoggersHint explains a 404 from sys/loggers, which Vault added in
+// 1.13.
+func vaultLoggersHint(err error) error {
+	if err != nil && strings.Contains(err.Error(), "unsupported path") {
+		return fmt.Errorf("%w (changing a dev server's level needs Vault 1.13 or later)", err)
+	}
+	return err
+}
+
+// vaultWord is a Vault level in Parker's words: warn, not warning.
+func vaultWord(l string) string {
+	l = strings.ToLower(strings.TrimSpace(l))
+	switch l {
+	case "warning":
+		return "warn"
+	case "err":
+		return "error"
+	}
+	return l
 }

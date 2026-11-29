@@ -476,7 +476,7 @@ function renderNode() {
         <div class="logbar">
           <div class="tabs">${ps.map((p) => `<button data-proc="${esc(p.name)}" class="${p.name === S.logs.proc ? "on" : ""}"><i style="background:var(--${procState(p) === "ready" && procHealth(n, p) !== "critical" ? "ok" : "bad"})"></i>${esc(p.name)}</button>`).join("")}</div>
           <div style="flex:1"></div>
-          ${levelTarget(n.name, S.logs.proc) ? `<select id="setlevel" class="lvsel" aria-label="Change ${esc(S.logs.proc)}'s log level" title="Change ${esc(S.logs.proc)}'s log level while it runs"><option value="">Log level…</option>${["trace", "debug", "info", "warn", "error"].map((l) => `<option value="${l}">${l}</option>`).join("")}<option value="reset">reset</option><option value="show">show</option></select>` : ""}
+          ${levelTarget(n, S.logs.proc) ? `<select id="setlevel" class="lvsel" aria-label="Change ${esc(S.logs.proc)}'s log level" title="Change ${esc(S.logs.proc)}'s log level while it runs"><option value="">Log level…</option>${["trace", "debug", "info", "warn", "error"].map((l) => `<option value="${l}">${l}</option>`).join("")}<option value="reset">reset</option><option value="show">show</option></select>` : ""}
           <div class="seg">${["all", "warn", "error"].map((l) => `<button data-level="${l}" class="${S.logs.level === l ? "on" : ""}">${l[0].toUpperCase() + l.slice(1)}</button>`).join("")}</div>
           <label class="lf">${ICON.search}<input id="logfilter" placeholder="Filter lines" value="${esc(S.logs.filter)}" aria-label="Filter log lines"></label>
           <button class="toggle ${S.logs.follow ? "" : "off"}" data-act="follow"><i></i>Follow</button>
@@ -594,9 +594,11 @@ async function openApp(btn) {
 
 // ---------- log levels ----------
 // levelTarget is a process whose log level can change while it runs: the
-// Consul agent, an Envoy (sidecar or gateway) or a fake service.
-function levelTarget(nodeName, proc) {
-  return proc === "consul" || /-(sidecar|gateway)$/.test(proc || "") || fakesOn(nodeName).some((f) => f.service === proc);
+// Consul agent, an Envoy (sidecar or gateway), a fake service or a Vault
+// server.
+function levelTarget(n, proc) {
+  return proc === "consul" || /-(sidecar|gateway)$/.test(proc || "") || fakesOn(n.name).some((f) => f.service === proc) ||
+    (proc === "vault" && n.product === "vault");
 }
 
 // setLogLevel plays a log_level: step on one process and toasts the level

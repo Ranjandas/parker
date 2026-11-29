@@ -3,6 +3,8 @@ package lab
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -129,5 +131,56 @@ func TestAgentLevel(t *testing.T) {
 	}
 	if got := agentLevel(map[string]map[string]any{}); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestLevelTargetsVault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v.yaml")
+	if err := os.WriteFile(path, []byte(`parker: v1alpha1
+name: v
+versions: { vault: 1.21.1 }
+vault:
+  defaults: { log_level: debug }
+  clusters:
+    east: { servers: 2 }
+    dev: { dev: true, log_level: warn }
+    west: {}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := spec.Load(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	low, err := expand.Expand(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := targets(low)
+	want := map[string]string{"east": "vault vault  debug", "dev": "vault vault  warn", "west": "vault vault  debug"}
+	seen := 0
+	for n, ts := range got {
+		c := low.Nodes[n].Labels
+		if c == nil || c.Product != expand.ProductVault {
+			continue
+		}
+		seen++
+		if len(ts) != 1 || ts[0] != want[c.DC] {
+			t.Errorf("%s: %q, want [%q]", n, ts, want[c.DC])
+		}
+	}
+	if seen != 4 {
+		t.Errorf("%d Vault nodes with targets, want 4: %v", seen, got)
+	}
+}
+
+func TestVaultWordAndSummary(t *testing.T) {
+	for in, want := range map[string]string{"WARNING": "warn", "err": "error", " Debug ": "debug", "trace": "trace"} {
+		if got := vaultWord(in); got != want {
+			t.Errorf("vaultWord(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := summarizeLevels(map[string]string{"core": "debug", "audit": "debug", "storage": "trace"}); got != "debug (storage: trace)" {
+		t.Errorf("summary %q", got)
 	}
 }

@@ -596,6 +596,7 @@ func TestValidateLogLevel(t *testing.T) {
 		{"log_level: {on: dc1, reset: true}", ""},
 		{"log_level: {on: dc1, loggers: {upstream: trace}}", ""},
 		{"log_level: {on: dc1, level: off, only: envoy}", ""},
+		{"log_level: {on: east, level: debug, only: vault}", ""},
 		{"log_level: {level: debug}", "needs on:"},
 		{"log_level: {on: dc1, level: loud}", `level "loud"`},
 		{"log_level: {on: dc1, level: off}", "Envoy's only"},

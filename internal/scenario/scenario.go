@@ -812,7 +812,7 @@ func fakeLabel(f *spec.FakeStep) string {
 }
 
 // logLevelKinds are what log_level: only: takes.
-var logLevelKinds = []string{"consul", "envoy", "fake"}
+var logLevelKinds = []string{"consul", "envoy", "fake", "vault"}
 
 // logLevels are the levels log_level: takes; critical and off are Envoy's.
 var logLevels = []string{"trace", "debug", "info", "warn", "error", "critical", "off"}
@@ -823,7 +823,7 @@ func ValidateLogLevel(ll *spec.LogLevelStep) error {
 		return errors.New("log_level: needs on:")
 	}
 	if ll.Only != "" && !slices.Contains(logLevelKinds, ll.Only) {
-		return fmt.Errorf("log_level: only: want consul, envoy or fake, got %q", ll.Only)
+		return fmt.Errorf("log_level: only: want consul, envoy, fake or vault, got %q", ll.Only)
 	}
 	if ll.Reset && (ll.Level != "" || len(ll.Loggers) > 0) {
 		return errors.New("log_level: reset: true takes no level or loggers")
