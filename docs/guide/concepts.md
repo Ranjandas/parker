@@ -28,9 +28,10 @@ on a [remote daemon](remote.md).
 
 ## Nodes
 
-A **node** is one machine in the lab: a Linux network namespace with its
-own interfaces, addresses and routes. Consul servers, client agents,
-gateways and service nodes are all nodes.
+A **node** is one machine in the lab: its own network (interfaces,
+addresses, routes), its own process list and its own hostname, on the
+host's filesystem. Consul servers, client agents, gateways and service
+nodes are all nodes. See [what a node isolates](security.md#what-a-node-isolates).
 
 Nodes are named after where they sit in the file:
 

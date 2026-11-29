@@ -15,7 +15,6 @@ import (
 
 	parkerv1 "github.com/Ranjandas/parker/internal/api/parkerv1"
 	"github.com/Ranjandas/parker/internal/lab"
-	"github.com/Ranjandas/parker/internal/netsetup"
 	"github.com/Ranjandas/parker/internal/supervisor"
 )
 
@@ -57,7 +56,6 @@ func (s *Server) Exec(ctx context.Context, stream *connect.BidiStream[parkerv1.E
 	cmd.Args[0] = argv[0]
 	cmd.Env = env
 	cmd.Dir = home
-	nsPath := netsetup.NetnsPath(st.Lab, node)
 
 	var sendMu sync.Mutex
 	send := func(r *parkerv1.ExecResponse) error {
@@ -95,7 +93,7 @@ func (s *Server) Exec(ctx context.Context, stream *connect.BidiStream[parkerv1.E
 		if st.Size != nil && st.Size.Rows > 0 {
 			size = &pty.Winsize{Rows: uint16(st.Size.Rows), Cols: uint16(st.Size.Cols)}
 		}
-		err = supervisor.InNetns(nsPath, func() error {
+		err = supervisor.InNode(st.Lab, node, func() error {
 			var err error
 			ptmx, err = pty.StartWithSize(cmd, size)
 			return err
@@ -115,7 +113,7 @@ func (s *Server) Exec(ctx context.Context, stream *connect.BidiStream[parkerv1.E
 		if err := errors.Join(err1, err2, err3); err != nil {
 			return err
 		}
-		if err := supervisor.InNetns(nsPath, cmd.Start); err != nil {
+		if err := supervisor.InNode(st.Lab, node, cmd.Start); err != nil {
 			return connect.NewError(connect.CodeFailedPrecondition, lab.PrivHint(err))
 		}
 		stdin = in

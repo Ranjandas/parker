@@ -20,8 +20,9 @@ The node is a [selector](selectors.md) that names one node:
 `dc1/server-1`, `dc1/web-2`, `dc1/leader`, `svc:api` (when one node runs
 it), or the full name `dc1-server-1`.
 
-Inside, the command sees the node's network and the host's filesystem,
-with:
+Inside, the command sees the node's network, its processes and its
+hostname, and the host's filesystem ([what a node
+isolates](security.md#what-a-node-isolates)), with:
 
 | Variable | Is |
 |---|---|

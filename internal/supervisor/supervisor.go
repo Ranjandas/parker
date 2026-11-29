@@ -220,6 +220,12 @@ func Run(ctx context.Context, f *spec.File, o Options) (*Handle, error) {
 	if err := checkCycles(procs); err != nil {
 		return nil, err
 	}
+	// Each node's init first: its processes start in its namespaces.
+	for _, nodeName := range slices.Sorted(maps.Keys(f.Nodes)) {
+		if _, err := startInit(netsetup.NetnsPath(o.Lab, nodeName), nodeName, NodeDir(o.RunDir, nodeName)); err != nil {
+			fmt.Fprintf(o.Log, "  %s: no PID, mount or UTS namespace (%v); its processes share the host's\n", nodeName, err)
+		}
+	}
 	if o.Life == nil {
 		o.Life = context.Background()
 	}
@@ -336,7 +342,7 @@ func runOne(ctx context.Context, h *Handle, f *spec.File, o Options, p *proc, pr
 		cmd.Stdout, cmd.Stderr = lf, lf
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		cmd.Env = env
-		if err := startIn(nsPath, cmd); err != nil {
+		if err := InNode(o.Lab, p.node, cmd.Start); err != nil {
 			lf.Close()
 			return nil, fmt.Errorf("start: %w", err)
 		}

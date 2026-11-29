@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"os/exec"
 	"runtime"
 
 	"github.com/vishvananda/netns"
@@ -39,11 +38,6 @@ func inNetns(path string, fn func() error) error {
 	}
 	runtime.UnlockOSThread()
 	return fnErr
-}
-
-// startIn forks cmd inside the namespace at path.
-func startIn(path string, cmd *exec.Cmd) error {
-	return inNetns(path, cmd.Start)
 }
 
 // dialerIn returns a DialContext that opens sockets inside the namespace.

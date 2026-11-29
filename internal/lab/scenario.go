@@ -83,7 +83,7 @@ func (l *ScenarioLab) Exec(ctx context.Context, node string, argv []string) (str
 	cmd.Env, cmd.Dir = env, home
 	cmd.Stdout, cmd.Stderr = &out, &out
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := supervisor.InNetns(netsetup.NetnsPath(l.Low.Name, node), cmd.Start); err != nil {
+	if err := supervisor.InNode(l.Low.Name, node, cmd.Start); err != nil {
 		return "", 0, PrivHint(err)
 	}
 	err = cmd.Wait()
