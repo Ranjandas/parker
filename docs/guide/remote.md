@@ -79,13 +79,17 @@ laptop$ parker status
 
 This needs no `--listen`, token or certificate.
 
+See the [security model](security.md) for what each way in gives.
+
 ## The web UI on the daemon
 
 A daemon started with `--listen` also serves the [web UI](web-ui.md) at
 `https://HOST:PORT/`. Sign in with the token from
 `parker daemon credentials`. Browser sessions can use what the UI needs
 (status, topology, logs, describe, faults, scenarios, `down`, the lab
-builder and Open links).
+builder and Open links). A signed-in browser can run commands as root,
+through lab files and scenarios, so treat it like the token (see
+[security model](security.md)).
 
 The UI's [terminal](web-ui.md#terminal) gives root shells in the lab's
 nodes, like `parker exec`. On the daemon's own UI it's off unless you
