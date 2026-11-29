@@ -1,12 +1,15 @@
-// Package fetch downloads pinned HashiCorp binaries into a local cache and
-// verifies them against the release SHA256SUMS.
+// Package fetch downloads pinned HashiCorp binaries into a local cache. Each
+// download is checked against the release's SHA256SUMS, and SHA256SUMS
+// against its signature by HashiCorp's release keys.
 package fetch
 
 import (
 	"archive/zip"
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,17 +19,26 @@ import (
 	"strings"
 )
 
-// CacheDir is $PARKER_CACHE, or the invoking user's cache dir (under sudo,
-// SUDO_USER's) + /parker, so `sudo parker up` reuses downloads.
+// RootCacheDir is where Parker caches binaries when it runs as root under
+// sudo: a root-owned dir, so that nothing the invoking user runs can swap a
+// binary that root will run next.
+const RootCacheDir = "/var/cache/parker"
+
+// CacheDir is $PARKER_CACHE, else /var/cache/parker for root under sudo,
+// else the user's cache dir + /parker.
 func CacheDir() string {
 	if d := os.Getenv("PARKER_CACHE"); d != "" {
 		return d
 	}
-	if u := os.Getenv("SUDO_USER"); u != "" && os.Geteuid() == 0 {
-		return filepath.Join("/home", u, ".cache", "parker")
+	root := os.Geteuid() == 0
+	if root && os.Getenv("SUDO_USER") != "" {
+		return RootCacheDir
 	}
 	d, err := os.UserCacheDir()
 	if err != nil {
+		if root {
+			return RootCacheDir
+		}
 		d = os.TempDir()
 	}
 	return filepath.Join(d, "parker")
@@ -41,8 +53,14 @@ func releasesURL() string {
 	return "https://releases.hashicorp.com"
 }
 
+// cacheOwner is who must own the cache, and its binaries, for Parker to run
+// them: root, when Parker runs as root. Any other user runs only what it
+// could have run itself, so its cache isn't checked.
+var cacheOwner = func() (uid int, check bool) { return 0, os.Geteuid() == 0 }
+
 // Cached returns the path of product@version if it is already there (or a
-// path: build that exists), without downloading.
+// path: build that exists), without downloading. As root, a cached binary
+// that another user could have changed doesn't count.
 func Cached(product, version string) (string, bool) {
 	p, ok := strings.CutPrefix(version, "path:")
 	if !ok {
@@ -51,11 +69,15 @@ func Cached(product, version string) (string, bool) {
 	if _, err := os.Stat(p); err != nil {
 		return "", false
 	}
+	if uid, check := cacheOwner(); check && !ok && owned(p, filepath.Dir(CacheDir()), uid) != nil {
+		return "", false
+	}
 	return p, true
 }
 
 // Binary returns the path of product@version, downloading it if needed.
-// version may be "path:/abs/binary" to use a local build.
+// version may be "path:/abs/binary" to use a local build, which is run as
+// it is.
 func Binary(product, version string, log io.Writer) (string, error) {
 	if p, ok := strings.CutPrefix(version, "path:"); ok {
 		if _, err := os.Stat(p); err != nil {
@@ -65,8 +87,23 @@ func Binary(product, version string, log io.Writer) (string, error) {
 	}
 	dir := filepath.Join(CacheDir(), product, version)
 	bin := filepath.Join(dir, product)
+	uid, check := cacheOwner()
+	top := filepath.Dir(CacheDir())
 	if _, err := os.Stat(bin); err == nil {
-		return bin, nil
+		if !check {
+			return bin, nil
+		}
+		if err := owned(dir, top, uid); err != nil {
+			return "", refuse(err)
+		}
+		if err := owned(bin, bin, uid); err == nil {
+			return bin, nil
+		}
+		// The dir is root's but the binary isn't: fetch a fresh one.
+		fmt.Fprintf(log, "%s could have been changed by another user; fetching it again\n", bin)
+		if err := os.Remove(bin); err != nil {
+			return "", err
+		}
 	}
 	fmt.Fprintf(log, "fetching %s %s ...\n", product, version)
 
@@ -79,6 +116,11 @@ func Binary(product, version string, log io.Writer) (string, error) {
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
+	}
+	if check {
+		if err := owned(dir, top, uid); err != nil {
+			return "", refuse(err)
+		}
 	}
 	tmp, err := os.CreateTemp(dir, "dl-*.zip")
 	if err != nil {
@@ -118,7 +160,8 @@ func Binary(product, version string, log io.Writer) (string, error) {
 		}
 		defer rc.Close()
 		part := bin + ".part"
-		out, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+		_ = os.Remove(part)
+		out, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
 		if err != nil {
 			return "", err
 		}
@@ -127,22 +170,31 @@ func Binary(product, version string, log io.Writer) (string, error) {
 			return "", err
 		}
 		out.Close()
-		chownToSudoUser(dir, part)
 		return bin, os.Rename(part, bin)
 	}
 	return "", fmt.Errorf("%s: no %q in archive", zipName, product)
 }
 
+func refuse(err error) error {
+	return fmt.Errorf("%w: Parker runs these binaries as root, so it won't use this cache; "+
+		"use one only root can write (unset PARKER_CACHE for %s)", err, RootCacheDir)
+}
+
+// checksum fetches a release's SHA256SUMS and its signature, checks the
+// signature, and returns file's checksum.
 func checksum(url, file string) (string, error) {
-	resp, err := http.Get(url)
+	sums, err := get(url, "(is the version right?)")
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("%s: %s (is the version right?)", url, resp.Status)
+	sig, err := get(url+".sig", "(a mirror must carry the .sig files too)")
+	if err != nil {
+		return "", err
 	}
-	sc := bufio.NewScanner(resp.Body)
+	if err := verify(sums, sig); err != nil {
+		return "", fmt.Errorf("%s: %w", url, err)
+	}
+	sc := bufio.NewScanner(bytes.NewReader(sums))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
 		if len(f) == 2 && f[1] == file {
@@ -150,4 +202,24 @@ func checksum(url, file string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("%s: no checksum for %s", url, file)
+}
+
+// get reads a small release file.
+func get(url, hint string) ([]byte, error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("%s: %s %s", url, resp.Status, hint)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) == 0 {
+		return nil, errors.New(url + ": empty")
+	}
+	return b, nil
 }

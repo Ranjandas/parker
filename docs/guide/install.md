@@ -122,6 +122,7 @@ $ parker daemon stop
 $ sudo rm /usr/local/bin/parker
 ```
 
-Parker keeps downloaded binaries in `~/.cache/parker` and lab files under
+Parker keeps downloaded binaries in `~/.cache/parker` (`/var/cache/parker`
+under `sudo`) and lab files under
 `/var/lib/parker` (root) or `~/.local/state/parker` (rootless); remove
 those too for a clean slate.

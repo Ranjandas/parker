@@ -230,7 +230,9 @@ $ parker fetch lab.yaml
 
 downloads every binary the lab pins, including versions that its
 [upgrade](upgrades.md) steps move to, so `parker up` works offline
-later. Binaries are cached in `~/.cache/parker/`.
+later. Binaries are cached in `~/.cache/parker/`, or in
+`/var/cache/parker/` when you run `sudo parker`, so run `sudo parker
+fetch` to fill the cache that `sudo parker up` uses.
 
 ## Versions
 
