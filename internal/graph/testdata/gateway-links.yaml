@@ -15,7 +15,7 @@ consul:
                   - { Name: api }
                   - { Name: web, Hosts: ["*.example.com"] }
                   - { Name: "*" }
-              - { Port: 8443, Protocol: http, TLS: { Enabled: true }, Services: [{ Name: api, Hosts: ["api.example.com:8443"] }] }
+              - { Port: 8444, Protocol: http, TLS: { Enabled: true }, Services: [{ Name: api, Hosts: ["api.example.com:8444"] }] }
               - { Port: 9000, Protocol: tcp, Services: [{ Name: db }] }
         edge:
           kind: api

@@ -218,7 +218,7 @@ func TestGatewayLinks(t *testing.T) {
 	want(t, "ingress", linksOf(t, g, "dc1-ingress"),
 		"api http:8080/ host=api.ingress.consul",
 		"web http:8080/ host=web.example.com",
-		"api https:8443/ host=api.example.com")
+		"api https:8444/ host=api.example.com")
 	want(t, "api gateway", linksOf(t, g, "dc1-edge"),
 		"http → api http:8081/v1",
 		"http → web http:8081/ host=web.example.com",
