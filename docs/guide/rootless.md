@@ -42,6 +42,10 @@ node's address.
 | Touches the host network | bridges and firewall rules, removed by `down` | nothing |
 | Labs survive `parker daemon stop` | yes | no: they live in the daemon's namespaces |
 
+Rootless is also the safer choice on a machine you share: a node shell,
+a lab file or a web UI session can do only what your own user can (see
+[security model](security.md)).
+
 Root and rootless labs are separate, each with its own daemon and list
 of labs. Use root when the lab should be reachable from the host
 directly, or has to work with other things on the host, such as Docker.

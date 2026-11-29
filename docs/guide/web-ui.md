@@ -22,6 +22,8 @@ certificate warning in the browser. Stop it with Ctrl-C.
 The link signs in one browser, once, within 10 minutes, and only while that
 `parker ui` runs. For another browser, run `parker ui` again. Once signed in,
 reloading or reopening the page keeps you signed in.
+Anyone with the link can use the UI as you would, so keep it to
+yourself (see [security model](security.md#remote-daemons-and-the-web-ui)).
 
 ## What it shows
 

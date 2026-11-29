@@ -19,6 +19,10 @@ sets up for you, or Parker can drive labs on another Linux machine; see
 
 There's nothing else to install: no Docker, no Kubernetes, and no Consul.
 
+Parker is made for a machine that's yours. Read the
+[security model](security.md) before you run it on a shared host or
+expose its daemon to other machines.
+
 ## Install script
 
 The quickest way. The script downloads the latest release for your OS and
