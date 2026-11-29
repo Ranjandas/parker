@@ -85,6 +85,9 @@ func TestNodeShellBash(t *testing.T) {
 	if len(argv) != 3 || argv[1] != "--rcfile" {
 		t.Fatalf("argv %v", argv)
 	}
+	if st, err := os.Stat(argv[2]); err != nil || st.Mode().Perm() != 0o600 {
+		t.Errorf("rcfile %v %v, want mode 600", st, err)
+	}
 	// -i reads the rcfile; print what the prompt expands to.
 	cmd := exec.Command(argv[0], append(argv[1:], "-i", "-c", `echo "rc=$USER_RC hist=$HISTFILE"; echo "ps1=${PS1@P}"`)...)
 	cmd.Env = env

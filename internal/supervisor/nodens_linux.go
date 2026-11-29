@@ -126,7 +126,7 @@ func startInit(nsPath, node, dir string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	lf, err := os.OpenFile(filepath.Join(dir, "init.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	lf, err := OpenLog(filepath.Join(dir, "init.log"))
 	if err != nil {
 		return 0, err
 	}

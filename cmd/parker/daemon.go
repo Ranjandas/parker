@@ -36,6 +36,7 @@ import (
 	"github.com/Ranjandas/parker/internal/rootless"
 	"github.com/Ranjandas/parker/internal/scenario"
 	"github.com/Ranjandas/parker/internal/spec"
+	"github.com/Ranjandas/parker/internal/supervisor"
 	"github.com/Ranjandas/parker/internal/tui"
 )
 
@@ -140,11 +141,11 @@ func ensureDaemon(ctx context.Context) (parkerv1connect.ParkerServiceClient, err
 			return nil, err
 		}
 	}
-	if err := os.MkdirAll(lab.RunBase(), 0o755); err != nil {
+	if err := lab.MakeRunBase(); err != nil {
 		return nil, lab.PrivHint(err)
 	}
 	logPath := filepath.Join(lab.RunBase(), "daemon.log")
-	lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	lf, err := supervisor.OpenLog(logPath)
 	if err != nil {
 		return nil, lab.PrivHint(err)
 	}

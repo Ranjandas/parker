@@ -439,3 +439,42 @@ func TestUpNeedsLicense(t *testing.T) {
 		t.Errorf("Up without a license: %v", err)
 	}
 }
+
+func TestMakeRunBasePrivate(t *testing.T) {
+	// A base Parker picks itself is made, or tightened to, 0700.
+	if os.Geteuid() != 0 {
+		state := t.TempDir()
+		t.Setenv("PARKER_RUN_DIR", "")
+		t.Setenv("XDG_STATE_HOME", state)
+		base := filepath.Join(state, "parker", "run")
+		if err := os.MkdirAll(base, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := MakeRunBase(); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := os.Stat(base); st.Mode().Perm() != 0o700 {
+			t.Errorf("rootless base mode %o, want 700", st.Mode().Perm())
+		}
+	}
+	// One named by PARKER_RUN_DIR is made 0700 but never changed.
+	shared := t.TempDir()
+	if err := os.Chmod(shared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PARKER_RUN_DIR", shared)
+	if err := MakeRunBase(); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(shared); st.Mode().Perm() != 0o755 {
+		t.Errorf("PARKER_RUN_DIR mode changed to %o", st.Mode().Perm())
+	}
+	fresh := filepath.Join(shared, "new")
+	t.Setenv("PARKER_RUN_DIR", fresh)
+	if err := MakeRunBase(); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(fresh); st.Mode().Perm() != 0o700 {
+		t.Errorf("new base mode %o, want 700", st.Mode().Perm())
+	}
+}

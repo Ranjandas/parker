@@ -166,7 +166,7 @@ func NodeShell(low *spec.File, node string, argv, env []string, userHome string)
 		return argv, env
 	}
 	dir := supervisor.NodeDir(RunDir(low.Name), node)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, supervisor.PrivateDirMode); err != nil {
 		return argv, env
 	}
 	label := ShellLabel(low, node)
@@ -180,7 +180,7 @@ func NodeShell(low *spec.File, node string, argv, env []string, userHome string)
 		return argv, env
 	}
 	rc := filepath.Join(dir, ".parker-bashrc")
-	if err := os.WriteFile(rc, []byte(bashRC(low, node, hist, userHome)), 0o644); err != nil {
+	if err := supervisor.WritePrivate(rc, []byte(bashRC(low, node, hist, userHome))); err != nil {
 		return argv, env
 	}
 	return []string{argv[0], "--rcfile", rc}, env
