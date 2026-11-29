@@ -33,6 +33,7 @@ func uiCmd() *cobra.Command {
 			"never sends to a server; the page swaps it for a session cookie and drops it.\n" +
 			"Web UIs inside the lab (the Consul UI, service ports) open from the UI's Open\n" +
 			"links through the daemon, each on its own origin under *.parker.localhost.\n" +
+			"Its terminal opens shells in lab nodes, the same as `parker exec`.\n" +
 			"Stop with Ctrl-C.\n\n" +
 			"A daemon started with --listen also serves the UI itself at https://HOST:PORT/;\n" +
 			"sign in there with the token from `parker daemon credentials`.",
@@ -48,7 +49,8 @@ func uiCmd() *cobra.Command {
 			}
 			ctx, stop := signalContext()
 			defer stop()
-			if _, err := ensureDaemon(ctx); err != nil {
+			client, err := ensureDaemon(ctx)
+			if err != nil {
 				return err
 			}
 			api, err := apiProxy(target())
@@ -60,12 +62,17 @@ func uiCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			ui := webui.New(webui.Options{API: api, Token: token, Where: daemonWhere(), Version: version,
+				// The builder's Run: as `parker up` would, from here.
+				Up: func(ctx context.Context, low *spec.File, w io.Writer) error {
+					return bringUp(ctx, low, upOptions{out: w, quiet: true})
+				},
+				// The terminal: the same shells `parker exec` opens, for
+				// whoever signed in with this run's link.
+				Shells: webui.ExecShells(client)})
+			defer ui.Close()
 			srv := &http.Server{
-				Handler: webui.New(webui.Options{API: api, Token: token, Where: daemonWhere(), Version: version,
-					// The builder's Run: as `parker up` would, from here.
-					Up: func(ctx context.Context, low *spec.File, w io.Writer) error {
-						return bringUp(ctx, low, upOptions{out: w, quiet: true})
-					}}),
+				Handler:           ui,
 				ReadHeaderTimeout: 10 * time.Second,
 				BaseContext:       func(net.Listener) context.Context { return ctx },
 			}

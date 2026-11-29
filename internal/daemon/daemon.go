@@ -33,6 +33,7 @@ import (
 	"github.com/Ranjandas/parker/internal/scenario"
 	"github.com/Ranjandas/parker/internal/spec"
 	"github.com/Ranjandas/parker/internal/supervisor"
+	"github.com/Ranjandas/parker/internal/webui"
 	"github.com/goccy/go-yaml"
 )
 
@@ -430,6 +431,8 @@ type ServeOptions struct {
 	// daemons need it: their labs live in the daemon's namespaces, which a
 	// later daemon can't join.
 	DownLabsOnExit bool
+	// Terminal lets the web UI on Listen open shells in lab nodes.
+	Terminal bool
 }
 
 // Serve runs the daemon until ctx is done or Shutdown is called. Labs keep
@@ -471,7 +474,18 @@ func Serve(ctx context.Context, o ServeOptions, log io.Writer) error {
 	var tcp *http.Server
 	if o.Listen != "" {
 		var tcpErr <-chan error
-		tcp, tcpErr, err = serveTCP(ctx, o.Listen, o.SANs, s, say)
+		var shells webui.ShellOpener
+		if o.Terminal {
+			// The UI's shells go through this daemon's own socket, as
+			// `parker exec` does.
+			c, err := Target{Host: "unix://" + socket}.Dial()
+			if err != nil {
+				_ = srv.Close()
+				return err
+			}
+			shells = webui.ExecShells(c)
+		}
+		tcp, tcpErr, err = serveTCP(ctx, o.Listen, o.SANs, s, shells, say)
 		if err != nil {
 			_ = srv.Close()
 			_ = os.Remove(socket)

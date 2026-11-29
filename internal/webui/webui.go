@@ -70,6 +70,9 @@ type Options struct {
 	// Up brings a lab up for the builder, writing progress to w. Nil: the
 	// builder can't start labs.
 	Up func(ctx context.Context, low *spec.File, w io.Writer) error
+	// Shells opens shells in lab nodes for the terminal (see term.go).
+	// Nil: the terminal is off.
+	Shells ShellOpener
 }
 
 // Handler serves the UI and its API gateway.
@@ -81,6 +84,7 @@ type Handler struct {
 	tickets  map[string]ticket     // one-time app sign-in links
 	apps     map[string]appSession // app origins' sessions
 	now      func() time.Time
+	hub      termHub // the terminal's shells
 }
 
 // New returns the UI handler.
@@ -91,6 +95,9 @@ func New(o Options) *Handler {
 	}
 	return &Handler{o: o, files: http.FileServer(http.FS(sub)), sessions: map[string]time.Time{}, tickets: map[string]ticket{}, apps: map[string]appSession{}, now: time.Now}
 }
+
+// Close ends the terminal's shells. The UI keeps serving.
+func (h *Handler) Close() { h.hub.close() }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -106,6 +113,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.session(w, r)
 	case r.URL.Path == "/ui/info":
 		h.info(w, r)
+	case r.URL.Path == termPath || r.URL.Path == termsPath || strings.HasPrefix(r.URL.Path, termsPath+"/"):
+		h.terms(w, r)
 	case r.URL.Path == "/ui/schema.json":
 		// The topology schema (`parker schema`): the builder's inspector
 		// reads field docs, types and enums from it.
@@ -192,6 +201,7 @@ func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		out["where"] = h.o.Where
 		out["version"] = h.o.Version
+		out["terminal"] = h.o.Shells != nil
 	}
 	_ = json.NewEncoder(w).Encode(out)
 }
