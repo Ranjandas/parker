@@ -122,7 +122,7 @@ list of labs.
 |---|---|---|
 | Lab run directories | `/var/lib/parker/run/<lab>/` | `~/.local/state/parker/run/<lab>/` |
 | Daemon socket | `/run/parker/parker.sock` | `$XDG_RUNTIME_DIR/parker/parker.sock` |
-| Downloaded binaries | `~/.cache/parker/` (yours, also under `sudo`) | `~/.cache/parker/` |
+| Downloaded binaries | `/var/cache/parker/` under `sudo`, else `~/.cache/parker/` | `~/.cache/parker/` |
 
 A lab's run directory holds each node's rendered config, data and logs
 (`nodes/<node>/`), and the expanded topology. `parker down` keeps it so

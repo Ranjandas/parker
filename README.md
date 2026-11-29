@@ -376,8 +376,12 @@ and lists them.
    `consul: {leader: true}` for servers, `consul: {members: ">=N"}` for
    clients, `port` + `consul: {service_healthy}` for services.
 5. **Binaries** (`internal/fetch`): `releases.hashicorp.com`, SHA256SUMS
-   verified, cached in `~/.cache/parker/<product>/<version>/` (the invoking
-   user's cache under sudo). `versions.consul: path:/abs/consul` uses a local
+   verified and its `.sig` checked against HashiCorp's release keys
+   (embedded, `internal/fetch/hashicorp-keys.asc`), cached in
+   `~/.cache/parker/<product>/<version>/`, or root-owned
+   `/var/cache/parker/` under sudo. As root, a cached binary another user
+   could have changed is fetched again, and a cache dir they can write is
+   refused. `versions.consul: path:/abs/consul` uses a local
    build; `servers.overrides.server-3.version` gives mixed-version clusters.
    `versions.envoy: 1.35.12` fetches HashiCorp's Envoy build the same way
    (`parker fetch`, and `parker exec` puts it on `PATH` once cached), and

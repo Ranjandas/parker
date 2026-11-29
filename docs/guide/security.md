@@ -92,10 +92,23 @@ a network namespace of its own, and only `parker exec`, `port-forward`,
 ### Binaries come from HashiCorp
 
 Parker downloads Consul, Vault, Envoy and `consul-dataplane` from
-`releases.hashicorp.com` over HTTPS, checks each against the release's
-`SHA256SUMS`, and caches it in `~/.cache/parker/`. Under `sudo` that's
-your own cache, so the root daemon runs binaries from a directory your
-user can write. A `path:` version runs the binary you point at, as is.
+`releases.hashicorp.com` over HTTPS. Before it uses a download, it
+checks:
+
+- that the release's `SHA256SUMS` is signed by one of HashiCorp's
+  release keys, which are built into Parker, so a changed checksum list
+  is refused even from a mirror (`PARKER_RELEASES_URL`);
+- that the zip matches its checksum in `SHA256SUMS`.
+
+Parker caches binaries in `~/.cache/parker/`. Under `sudo` it uses
+`/var/cache/parker/` instead, which only root can write, so nothing your
+user runs can swap a binary that root runs next. Whenever Parker runs as
+root, it fetches a cached binary again if another user could have
+changed it, and refuses a cache directory that another user can write,
+such as one you point `PARKER_CACHE` at in your home directory.
+
+A `path:` version runs the binary you point at, as is: that one is your
+choice to trust.
 
 ## Lab files are code
 
