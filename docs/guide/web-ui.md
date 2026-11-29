@@ -19,7 +19,9 @@ certificate warning in the browser. Stop it with Ctrl-C.
 | `--no-open` | Print the link instead of opening a browser. |
 | `--listen ADDR` | Where to serve the UI; default a free loopback port. Keep it on loopback: anyone who can reach it can use the link. |
 
-The link signs you in once, and only works while that `parker ui` runs.
+The link signs in one browser, once, within 10 minutes, and only while that
+`parker ui` runs. For another browser, run `parker ui` again. Once signed in,
+reloading or reopening the page keeps you signed in.
 
 ## What it shows
 

@@ -31,6 +31,7 @@ func uiCmd() *cobra.Command {
 			"PARKER_TOKEN), so a remote daemon needs no browser certificate exception.\n\n" +
 			"The link carries a one-time sign-in token in its #fragment, which the browser\n" +
 			"never sends to a server; the page swaps it for a session cookie and drops it.\n" +
+			"The link signs in one browser, within 10 minutes; run parker ui again for another.\n" +
 			"Web UIs inside the lab (the Consul UI, service ports) open from the UI's Open\n" +
 			"links through the daemon, each on its own origin under *.parker.localhost.\n" +
 			"Its terminal opens shells in lab nodes, the same as `parker exec`.\n" +
@@ -62,7 +63,7 @@ func uiCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ui := webui.New(webui.Options{API: api, Token: token, Where: daemonWhere(), Version: version,
+			ui := webui.New(webui.Options{API: api, Token: token, LinkTTL: linkTTL, Where: daemonWhere(), Version: version,
 				// The builder's Run: as `parker up` would, from here.
 				Up: func(ctx context.Context, low *spec.File, w io.Writer) error {
 					return bringUp(ctx, low, upOptions{out: w, quiet: true})
@@ -127,6 +128,10 @@ func apiProxy(t daemon.Target) (http.Handler, error) {
 		FlushInterval: -1,
 	}, nil
 }
+
+// linkTTL is how long the sign-in link works (once). Long enough to copy
+// it into a browser on another machine with --no-open.
+const linkTTL = 10 * time.Minute
 
 // uiURL is the sign-in link: the token rides in the fragment.
 func uiURL(addr, token, lab string) string {
