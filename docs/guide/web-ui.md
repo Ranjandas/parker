@@ -19,7 +19,9 @@ certificate warning in the browser. Stop it with Ctrl-C.
 | `--no-open` | Print the link instead of opening a browser. |
 | `--listen ADDR` | Where to serve the UI; default a free loopback port. Keep it on loopback: anyone who can reach it can use the link. |
 
-The link signs you in once, and only works while that `parker ui` runs.
+The link signs in one browser, once, within 10 minutes, and only while that
+`parker ui` runs. For another browser, run `parker ui` again. Once signed in,
+reloading or reopening the page keeps you signed in.
 
 ## What it shows
 
@@ -105,6 +107,30 @@ lab, so they work with a rootless or remote daemon too.
 
 Because `*.localhost` always means the machine the browser runs on, open
 links need the browser and `parker ui` on the same machine.
+
+## Terminal
+
+The terminal opens shells in the lab's nodes inside the UI, so you can
+read and write config entries or `curl` a service without switching to
+another window. Each is the shell `parker exec LAB NODE` gives you: root,
+in the node's network, with its prompt, its history and the `consul`
+CLI pointed at its agent.
+
+- **Where it's on.** `parker ui` always has it: the UI is yours, on your
+  own machine, and gives no more than `parker exec` already does. The
+  UI a daemon serves on `--listen` can be reached from other machines,
+  so there it's off unless the daemon runs with `--terminal`.
+- **Signing in.** It uses the UI's own sign-in, and only answers pages
+  from the UI itself.
+- **Reloading the page.** A shell keeps running for 5 minutes with no
+  page open. Reload, and the terminal reconnects to it with its recent
+  output. Closing a shell's tab ends it, and so does stopping
+  `parker ui`.
+- **Limits.** A UI keeps up to 16 shells open at once.
+
+The terminal is a convenience, not a sandbox. Anyone who can sign in to
+the UI can run anything as root in the lab's nodes, so keep `parker ui`
+on loopback and the daemon's token to yourself.
 
 ## The UI on a remote daemon
 

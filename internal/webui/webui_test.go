@@ -402,3 +402,30 @@ func TestProfilesServed(t *testing.T) {
 		t.Errorf("buildmodel.js FAKE_PROFILES %v, want %v", js, want)
 	}
 }
+
+// A LinkTTL token (parker ui's link) signs in once, and only for a while;
+// opening the link again in the signed-in browser still works.
+func TestLinkTokenOnce(t *testing.T) {
+	h := New(Options{API: &fakeAPI{}, Token: "s3cret", LinkTTL: time.Minute})
+	cookie := login(t, h)
+	again := do(h, "POST", "/ui/session", `{"token":"s3cret"}`, map[string]string{"Origin": "http://parker.test", "Cookie": cookie})
+	if again.Code != http.StatusNoContent {
+		t.Errorf("same browser again: %d", again.Code)
+	}
+	other := do(h, "POST", "/ui/session", `{"token":"s3cret"}`, map[string]string{"Origin": "http://parker.test"})
+	if other.Code != http.StatusUnauthorized || !strings.Contains(other.Body.String(), "parker ui again") {
+		t.Errorf("second browser: %d %s", other.Code, other.Body)
+	}
+
+	late := New(Options{API: &fakeAPI{}, Token: "s3cret", LinkTTL: time.Minute})
+	late.born = time.Now().Add(-2 * time.Minute)
+	if w := do(late, "POST", "/ui/session", `{"token":"s3cret"}`, map[string]string{"Origin": "http://parker.test"}); w.Code != http.StatusUnauthorized {
+		t.Errorf("expired link: %d", w.Code)
+	}
+
+	// Without LinkTTL (the daemon's own UI) the token is the API token,
+	// good for any number of sign-ins.
+	h2, _ := newTest(t)
+	login(t, h2)
+	login(t, h2)
+}

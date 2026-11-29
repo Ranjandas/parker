@@ -781,6 +781,7 @@ func logsCmd() *cobra.Command {
 func daemonCmd() *cobra.Command {
 	var listen string
 	var sans []string
+	var terminal bool
 	c := &cobra.Command{
 		Use:   "daemon",
 		Short: "Run the Parker daemon in the foreground (`parker up` starts one when needed)",
@@ -789,7 +790,8 @@ func daemonCmd() *cobra.Command {
 			"Stopping it leaves labs running; `parker down` works without it.\n\n" +
 			"--listen also serves the API over TCP for remote clients (TLS with a self-signed\n" +
 			"certificate, and a bearer token), so another machine can run every parker command,\n" +
-			"exec included, against this one. See `parker daemon credentials`.",
+			"exec included, against this one. See `parker daemon credentials`. It also serves\n" +
+			"the web UI there; --terminal lets that UI open shells in lab nodes.",
 		Example: "  sudo parker daemon --listen :7443\n" +
 			"  # or keep it local and tunnel the socket:\n" +
 			"  ssh -N -L /tmp/parker.sock:/run/parker/parker.sock vm & PARKER_HOST=unix:///tmp/parker.sock parker status",
@@ -816,7 +818,10 @@ func daemonCmd() *cobra.Command {
 				go func() { <-ctx.Done(); _ = child.Process.Signal(syscall.SIGTERM) }()
 				return child.Wait()
 			}
-			opts := daemon.ServeOptions{Socket: daemon.SocketPath(), Listen: listen, SANs: sans}
+			if terminal && listen == "" {
+				return errors.New("--terminal is for the web UI on --listen; `parker ui` has a terminal already")
+			}
+			opts := daemon.ServeOptions{Socket: daemon.SocketPath(), Listen: listen, SANs: sans, Terminal: terminal}
 			if rootless.InChild() {
 				if err := rootless.Setup(); err != nil {
 					return err
@@ -829,6 +834,7 @@ func daemonCmd() *cobra.Command {
 	}
 	c.Flags().StringVar(&listen, "listen", "", "also serve remote clients on this TCP address (e.g. :7443); TLS + token")
 	c.Flags().StringSliceVar(&sans, "tls-san", nil, "extra DNS names or IPs for the self-signed certificate (e.g. the VM's public IP)")
+	c.Flags().BoolVar(&terminal, "terminal", false, "let the web UI on --listen open shells in lab nodes (root, as parker exec)")
 	c.AddCommand(&cobra.Command{
 		Use:   "credentials",
 		Short: "Print what a remote client needs: token and certificate (creates them if missing)",

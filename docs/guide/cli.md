@@ -319,6 +319,7 @@ background when needed, so you only run this yourself to serve
 |---|---|
 | `--listen` | Also serve remote clients on this TCP address, such as `:7443`, with TLS and a token. |
 | `--tls-san` | Extra names or addresses for the self-signed certificate. |
+| `--terminal` | Let the web UI on `--listen` open shells in lab nodes (the [terminal](web-ui.md#terminal)). Off by default. |
 
 ### parker daemon status
 

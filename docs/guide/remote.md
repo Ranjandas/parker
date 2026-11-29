@@ -85,7 +85,15 @@ A daemon started with `--listen` also serves the [web UI](web-ui.md) at
 `https://HOST:PORT/`. Sign in with the token from
 `parker daemon credentials`. Browser sessions can use what the UI needs
 (status, topology, logs, describe, faults, scenarios, `down`, the lab
-builder and Open links); `exec` stays with the CLI.
+builder and Open links).
+
+The UI's [terminal](web-ui.md#terminal) gives root shells in the lab's
+nodes, like `parker exec`. On the daemon's own UI it's off unless you
+allow it:
+
+```console
+vm$ sudo parker daemon --listen :7443 --terminal
+```
 
 `parker ui` on the laptop is usually nicer: it needs no certificate
 exception in the browser, and Open links work.

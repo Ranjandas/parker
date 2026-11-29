@@ -1441,7 +1441,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
     const lab = frag.get("lab");
     const ok = await signIn(frag.get("token"));
     history.replaceState(null, "", location.pathname + (lab ? "#/lab/" + encodeURIComponent(lab) : ""));
-    if (!ok) { loginPage("The sign-in link didn't work. It is only valid while that parker ui runs."); return; }
+    if (!ok) { loginPage("The sign-in link didn't work. It signs in one browser, within 10 minutes of starting parker ui. Run parker ui again for a new link."); return; }
   }
   start();
 })();

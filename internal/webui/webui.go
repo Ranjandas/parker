@@ -63,6 +63,10 @@ type Options struct {
 	// Token is what a browser must present to start a session. With an
 	// API that checks a token, it is that token.
 	Token string
+	// LinkTTL, when set, makes Token a sign-in link: it starts one
+	// session, and only within LinkTTL of New. `parker ui` uses this, so
+	// its link is no use to whoever sees it later (in ps or history).
+	LinkTTL time.Duration
 	// Where names the daemon in the UI (socket path or host).
 	Where string
 	// Version of the daemon or client serving the UI.
@@ -70,6 +74,9 @@ type Options struct {
 	// Up brings a lab up for the builder, writing progress to w. Nil: the
 	// builder can't start labs.
 	Up func(ctx context.Context, low *spec.File, w io.Writer) error
+	// Shells opens shells in lab nodes for the terminal (see term.go).
+	// Nil: the terminal is off.
+	Shells ShellOpener
 }
 
 // Handler serves the UI and its API gateway.
@@ -81,6 +88,9 @@ type Handler struct {
 	tickets  map[string]ticket     // one-time app sign-in links
 	apps     map[string]appSession // app origins' sessions
 	now      func() time.Time
+	hub      termHub // the terminal's shells
+	born     time.Time
+	spent    bool // a LinkTTL token was used
 }
 
 // New returns the UI handler.
@@ -89,8 +99,11 @@ func New(o Options) *Handler {
 	if err != nil {
 		panic(err)
 	}
-	return &Handler{o: o, files: http.FileServer(http.FS(sub)), sessions: map[string]time.Time{}, tickets: map[string]ticket{}, apps: map[string]appSession{}, now: time.Now}
+	return &Handler{o: o, files: http.FileServer(http.FS(sub)), sessions: map[string]time.Time{}, tickets: map[string]ticket{}, apps: map[string]appSession{}, now: time.Now, born: time.Now()}
 }
+
+// Close ends the terminal's shells. The UI keeps serving.
+func (h *Handler) Close() { h.hub.close() }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -106,6 +119,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.session(w, r)
 	case r.URL.Path == "/ui/info":
 		h.info(w, r)
+	case r.URL.Path == termPath || r.URL.Path == termsPath || strings.HasPrefix(r.URL.Path, termsPath+"/"):
+		h.terms(w, r)
 	case r.URL.Path == "/ui/schema.json":
 		// The topology schema (`parker schema`): the builder's inspector
 		// reads field docs, types and enums from it.
@@ -162,8 +177,21 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "wrong token (on the daemon host: parker daemon credentials)", http.StatusUnauthorized)
 			return
 		}
-		id := newID()
+		if h.o.LinkTTL > 0 && h.valid(r) {
+			// Signed in already (the link opened again): nothing to spend.
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		h.mu.Lock()
+		if h.o.LinkTTL > 0 {
+			if h.spent || h.now().After(h.born.Add(h.o.LinkTTL)) {
+				h.mu.Unlock()
+				http.Error(w, "this sign-in link was used already or has expired; run parker ui again for a new one", http.StatusUnauthorized)
+				return
+			}
+			h.spent = true
+		}
+		id := newID()
 		h.gc()
 		h.sessions[id] = h.now().Add(SessionTTL)
 		h.mu.Unlock()
@@ -192,6 +220,7 @@ func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		out["where"] = h.o.Where
 		out["version"] = h.o.Version
+		out["terminal"] = h.o.Shells != nil
 	}
 	_ = json.NewEncoder(w).Encode(out)
 }

@@ -239,7 +239,8 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // serveTCP serves the API over TLS on addr, requiring the token.
-func serveTCP(ctx context.Context, addr string, sans []string, s *Server, log func(string, ...any)) (*http.Server, <-chan error, error) {
+// shells, when set, turns the web UI's terminal on.
+func serveTCP(ctx context.Context, addr string, sans []string, s *Server, shells webui.ShellOpener, log func(string, ...any)) (*http.Server, <-chan error, error) {
 	cert, err := ensureCert(sans)
 	if err != nil {
 		return nil, nil, fmt.Errorf("tls: %w", err)
@@ -266,7 +267,8 @@ func serveTCP(ctx context.Context, addr string, sans []string, s *Server, log fu
 				return err
 			}
 			return s.UpLab(ctx, low, lab.Options{Licenses: lic}, w)
-		}})
+		},
+		Shells: shells})
 	mux := http.NewServeMux()
 	mux.Handle("/", ui)
 	mux.Handle(AppPrefix, api)
