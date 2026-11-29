@@ -286,5 +286,59 @@ func (r *replicator) run(ctx context.Context, s expand.VaultReplicationSpec, tim
 		}
 		fmt.Fprintf(r.log, "vault-replication: %s streams from %s\n", sec.Name, p.Name)
 	}
-	return nil
+
+	// A secondary's standbys can seal again after they were unsealed:
+	// when the secondary's leader changes while it bootstraps, a standby
+	// finds the keyring changed under it ("encryption keys have changed
+	// out from underneath us") and seals. Unseal them again, with the
+	// primary's key, until every server stays unsealed.
+	addrs := slices.Clone(p.Addrs)
+	for _, sec := range s.Secondaries {
+		addrs = append(addrs, sec.Addrs...)
+	}
+	return r.settle(ctx, addrs, keys.Key, settleWindow, time.Second)
+}
+
+// settleWindow is how long every server must stay unsealed before the
+// replication setup counts as done.
+const settleWindow = 20 * time.Second
+
+// settle unseals any of addrs that is sealed, and returns once all of
+// them have stayed unsealed for window.
+func (r *replicator) settle(ctx context.Context, addrs []string, key string, window, every time.Duration) error {
+	v := vaultHTTP{c: &http.Client{Timeout: 5 * time.Second, Transport: r.tr}}
+	since := time.Now()
+	var last error
+	for {
+		ok := true
+		for _, a := range addrs {
+			sealed, err := v.Sealed(ctx, a)
+			if err != nil {
+				ok, last = false, err
+				continue
+			}
+			if !sealed {
+				continue
+			}
+			ok = false
+			if _, err := v.Unseal(ctx, a, key); err != nil {
+				last = err
+				continue
+			}
+			fmt.Fprintf(r.log, "vault-replication: %s sealed again; unsealed it\n", a)
+		}
+		if !ok {
+			since = time.Now()
+		} else if time.Since(since) >= window {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			if last != nil {
+				return fmt.Errorf("vault-replication: keeping the servers unsealed: %w", last)
+			}
+			return fmt.Errorf("vault-replication: keeping the servers unsealed: timed out")
+		case <-time.After(every):
+		}
+	}
 }
