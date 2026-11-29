@@ -96,6 +96,10 @@ $ parker exec gateways dc1/ingress -- sh -c 'curl -s http://$PARKER_IP:8080/'
 `parker exec` sets `PARKER_IP` to the node's LAN address, which is
 where the gateway listens.
 
+Port 8443 is taken: Consul puts the ingress gateway's own readiness
+listener there, in the same Envoy. `parker validate` rejects an ingress
+listener on 8443, so pick another port.
+
 ## API gateways
 
 An API gateway takes its listeners from `entry:` and its routes from

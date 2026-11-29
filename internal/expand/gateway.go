@@ -93,6 +93,14 @@ func gatewayNodes(c *spec.Consul, dcNames []string, primary string) (map[string]
 				errs = append(errs, fmt.Errorf("%s: namespace: mesh gateways sit in their partition's default namespace", where))
 				continue
 			}
+			if kind == "ingress" {
+				// Consul puts the ingress gateway's readiness listener on its
+				// registered port, in the same Envoy as the entry's listeners.
+				if i, ok := listenerOnPort(g.Entry, MeshGatewayPort); ok {
+					errs = append(errs, fmt.Errorf("%s.entry.Listeners[%d]: port %d is the gateway's own readiness listener; pick another port", where, i, MeshGatewayPort))
+					continue
+				}
+			}
 			if nodeNames[placed.Partition+"/"+group] {
 				errs = append(errs, fmt.Errorf("%s: a node is already named %s", where, group))
 				continue
@@ -182,4 +190,16 @@ func totalServers(c *spec.Consul) int {
 		n += dc.Servers.Count
 	}
 	return n
+}
+
+// listenerOnPort finds the entry listener on port, by its index.
+func listenerOnPort(entry map[string]any, port int) (int, bool) {
+	ls, _ := entry["Listeners"].([]any)
+	for i, l := range ls {
+		m, _ := l.(map[string]any)
+		if p, err := strconv.Atoi(fmt.Sprint(m["Port"])); err == nil && p == port {
+			return i, true
+		}
+	}
+	return 0, false
 }

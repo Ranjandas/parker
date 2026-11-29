@@ -150,6 +150,12 @@ func TestGatewayErrors(t *testing.T) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
+	// An API gateway has no readiness listener: 8443 is free for its own.
+	f := load(t, "../../examples/gateways.yaml")
+	f.Consul.Datacenters["dc1"].Gateways["x"] = &spec.Gateway{Kind: "api", Entry: map[string]any{"Listeners": []any{map[string]any{"Name": "https", "Port": 8443, "Protocol": "http"}}}}
+	if _, err := Expand(f); err != nil {
+		t.Errorf("api gateway on 8443: %v", err)
+	}
 }
 
 func TestGatewayYAML(t *testing.T) {
@@ -225,6 +231,9 @@ func TestOtherGatewayErrors(t *testing.T) {
 		{"ingress on the wan", &spec.Gateway{Kind: "ingress", WAN: &on}, "only mesh gateways join the wan"},
 		{"mesh with an entry", &spec.Gateway{Kind: "mesh", Entry: map[string]any{"Listeners": nil}}, "mesh gateways have no config entry"},
 		{"unknown kind", &spec.Gateway{Kind: "egress"}, "want mesh, ingress, terminating or api"},
+		{"ingress on the readiness port", &spec.Gateway{Kind: "ingress", Entry: map[string]any{"Listeners": []any{
+			map[string]any{"Port": 8080, "Protocol": "http"}, map[string]any{"Port": uint64(8443), "Protocol": "http"}}}},
+			"Listeners[1]: port 8443 is the gateway's own readiness listener"},
 	} {
 		f := load(t, "../../examples/gateways.yaml")
 		f.Consul.Datacenters["dc1"].Gateways["x"] = c.gw
