@@ -8,7 +8,7 @@
 //   t.onResize(fn)            fn(cols, rows) after fit() changes the size
 //   t.fit()                   fit the grid to the element (call on layout changes)
 //   t.size()                  {cols, rows}
-//   t.focus() · t.selection() · t.setTheme(theme) · t.clear() · t.dispose()
+//   t.focus() · t.selection() · t.setTheme(theme) · t.clear() · t.reset() · t.dispose()
 "use strict";
 
 (function () {
@@ -51,6 +51,7 @@
         selection: () => term.getSelection(),
         setTheme: (t) => { term.options.theme = t; },
         clear: () => term.clear(),
+        reset: () => term.reset(),
         dispose: () => term.dispose(),
       };
     },
@@ -69,13 +70,27 @@
     const cs = getComputedStyle(document.documentElement);
     const v = (n, d) => (cs.getPropertyValue(n) || "").trim() || d;
     const bg = v("--code", "#0B1320");
-    return {
+    const t = {
       background: bg,
       foreground: v("--ink", "#F4F1EA"),
       cursor: v("--accent", "#FF8A3D"),
       cursorAccent: bg,
       selectionBackground: v("--accent-soft", "rgba(255,122,26,.25)"),
     };
+    // xterm's own ANSI colours are for a dark background; on the light
+    // theme, darker ones keep yellow and white output readable.
+    if (light(bg)) Object.assign(t, {
+      black: "#0F1B2D", red: "#C8321F", green: "#16803C", yellow: "#9A5B00", blue: "#24569E", magenta: "#9B2C8A", cyan: "#0B7A8F", white: "#5E6878",
+      brightBlack: "#687286", brightRed: "#D92D20", brightGreen: "#1A9447", brightYellow: "#B45309", brightBlue: "#2F74D0", brightMagenta: "#B83BA5", brightCyan: "#0E8FA8", brightWhite: "#36435A",
+    });
+    return t;
+  }
+
+  function light(c) {
+    const m = /^#([0-9a-f]{6})$/i.exec(c);
+    if (!m) return false;
+    const n = parseInt(m[1], 16);
+    return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150;
   }
 
   window.ParkerTerm = { create, themeFromPage, engines: Object.keys(ENGINES) };

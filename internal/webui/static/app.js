@@ -231,6 +231,7 @@ function toggleTheme() {
   const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   r.dataset.theme = dark ? "light" : "dark";
   try { localStorage.setItem("parker-theme", r.dataset.theme); } catch (e) { /* ignore */ }
+  TP.retheme();
 }
 
 function shell() {
@@ -286,7 +287,7 @@ function renderTop() {
   const st = S.status;
   const lab = S.route.lab;
   let h = "";
-  const theme = `<button class="btn icon ghost" data-act="theme" title="Switch light and dark">${ICON.sun}</button>`;
+  const theme = `${TP.topButton()}<button class="btn icon ghost" data-act="theme" title="Switch light and dark">${ICON.sun}</button>`;
   if (S.route.view === "build") {
     h = `<div class="crumb"><span>Build</span><span class="sep">/</span><b>Lab builder</b></div><div class="meta"><span class="tag">edits a topology file; nothing starts until you Run it</span></div><div class="grow"></div>${theme}`;
   } else if (!lab) {
@@ -442,7 +443,7 @@ function renderNode() {
         <p>${(n.ips || []).map((ip) => `<span class="tag">${esc(ip)}</span>`).join("")}<span class="tag">${esc(dcOf(n))}${n.partition ? " · " + esc(n.partition) + " partition" : ""}</span>${n.role ? `<span class="tag">${esc(n.role)}</span>` : ""}${n.membersTotal ? `<span class="tag" title="Consul agents in this datacenter's LAN pool that this node's agent sees alive">LAN members ${n.membersAlive}/${n.membersTotal}</span>` : ""}</p>
       </div>
       <div class="actions">
-        <button class="btn sm" data-act="shell" data-sel="${esc(n.name)}">${ICON.term}Shell</button>
+        ${TP.buttons(st.lab, n.name, false)}
         <button class="btn sm" data-act="restart" data-sel="${esc(n.name)}">Restart</button>
         <button class="btn sm" data-act="${anyStopped ? "start" : "stop"}" data-sel="${esc(n.name)}">${anyStopped ? "Start" : "Stop"}</button>
         <button class="btn sm" data-act="${anyPaused ? "resume" : "pause"}" data-sel="${esc(n.name)}">${anyPaused ? "Resume" : "Pause"}</button>
@@ -486,6 +487,9 @@ function renderNode() {
     </div></div>`;
   if (cardScroll) $(".ncards").scrollTop = cardScroll;
   ensureLogs(st.lab, n.name, S.logs.proc);
+  // The footer was drawn before the stream started.
+  const lf = $(".logfoot .live");
+  if (lf && S.logs.ctrl) { lf.style.color = ""; lf.innerHTML = "<i></i>Streaming"; }
   paintLogs(keep ? logScroll : null);
   const sl = $("#setlevel");
   if (sl) sl.onchange = () => { const l = sl.value; sl.value = ""; if (l) setLogLevel(n.name, S.logs.proc, l); };
@@ -1099,7 +1103,7 @@ function topoPanel(g, ts) {
     ${outs.length || ins.length || through.length ? `<section><h4>Connections</h4><div class="conns">${outs.map((e) => conn(e, "out")).join("")}${ins.map((e) => conn(e, "in")).join("")}${through.map((e) => `<a href="#" data-tnode="${esc(e.from)}"><span class="k" style="color:var(--fed)">carries</span><span class="mono">${esc(e.from)} → ${esc(e.to)}</span><small>${esc(e.kind === "peering" ? `peering ${e.label} (control plane)` : e.label)}</small></a>`).join("")}</div></section>` : ""}
     ${fakeSection(gn.name, false, (h) => `<section><h4>Fake service</h4>${h}</section>`)}
     ${openSection(gn.name, (h) => `<section><h4>Open</h4>${h}</section>`)}
-    <section><h4>Actions</h4><div class="actions"><a class="btn sm" href="${nodeHref}">Logs</a><button class="btn sm" data-act="shell" data-sel="${esc(gn.name)}">${ICON.term}Shell</button><button class="btn sm" data-act="restart" data-sel="${esc(gn.name)}">Restart</button><button class="btn sm" data-act="partition" data-sel="${esc(gn.name)}">Partition</button><button class="btn sm danger" data-act="kill" data-sel="${esc(gn.name)}">Kill</button></div></section>`;
+    <section><h4>Actions</h4><div class="actions"><a class="btn sm" href="${nodeHref}">Logs</a>${TP.buttons(S.route.lab, gn.name, true)}<button class="btn sm" data-act="restart" data-sel="${esc(gn.name)}">Restart</button><button class="btn sm" data-act="partition" data-sel="${esc(gn.name)}">Partition</button><button class="btn sm danger" data-act="kill" data-sel="${esc(gn.name)}">Kill</button></div></section>`;
 }
 
 // Pan by dragging the background, zoom with the wheel or the buttons.
@@ -1358,8 +1362,15 @@ async function start() {
   const r = await fetch("/ui/info", { credentials: "same-origin" });
   const info = await r.json();
   if (!info.signedIn) { loginPage(""); return; }
+  if (location.hash === "#/terminal") {
+    // The terminal, popped out to its own window.
+    document.title = "Parker terminal";
+    TP.init(info, true);
+    return;
+  }
   S.info = info;
   shell();
+  if (!S.tpInit) { S.tpInit = true; TP.init(info); }
   await loadLabs();
   onRoute();
 }
