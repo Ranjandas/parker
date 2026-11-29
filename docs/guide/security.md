@@ -79,7 +79,11 @@ With a root daemon, each lab network is a bridge on the host, with the
 host at its `.1`. Every process on the host can reach every node's
 address, which is what makes `curl http://10.1.0.10:8500` work. On a host
 with Docker, Parker adds firewall rules so that lab traffic isn't
-dropped, and removes them on `parker down`.
+dropped, and removes them on `parker down`. Those rules let Docker
+containers, and clusters such as kind, reach the lab's nodes too, so you
+can point consul-k8s or an app in a container at a lab. They also let in
+another machine that routes the lab's subnet through your host. Turn on
+[ACLs](acl-and-tls.md) when that matters.
 
 A rootless daemon touches nothing on the host's network. The lab lives in
 a network namespace of its own, and only `parker exec`, `port-forward`,
