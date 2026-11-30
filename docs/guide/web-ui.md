@@ -85,12 +85,47 @@ yourself (see [security model](security.md#remote-daemons-and-the-web-ui)).
   send a request through it, break services down the chain for one
   request, and change its own faults.
 
+## Making room
+
+For more room for the topology, shrink or hide the panels beside it. The
+button at the foot of the sidebar picks how the sidebar shows:
+
+- **Pinned**: always open, with names (the default).
+- **Icons only**: a narrow rail of icons. Each lab is a letter with its
+  health dot; point at one for its name.
+- **Auto-hide**: hidden. Point at the left edge of the window, or tap it,
+  and the sidebar slides over the page; it slides away when you move off
+  it or pick a page.
+
+On the topology, the pin at the top of the **Details** panel switches it
+between **Pinned** and **Auto-hide**. On auto-hide the diagram takes the
+full width, and the panel slides in from the right when you pick a node
+or point at the right edge. Click the diagram's background or press Esc
+to put it away.
+
+**Focus mode** shows the page alone, with no sidebar, header or details
+panel: press `F`, or the topology's **Focus** button. Press `F` or Esc,
+or **Exit**, to leave it.
+
+| Key | Effect |
+|---|---|
+| `[` | Switch the sidebar: pinned, icons only, auto-hide. |
+| `]` | Pin or auto-hide the topology's details panel. |
+| `F` | Focus mode on or off. |
+| `/` | On a node page, switch to another node. |
+
+Each browser remembers the sidebar and details panel settings. Focus mode
+lasts until you leave it or reload. On a narrow window the details panel
+sits under the diagram and on a phone the sidebar is a bar across the
+top, so these settings apply on wider windows only.
+
 ## Acting on the lab
 
 From the UI you can restart, stop and start, pause and resume, kill and
 partition nodes and heal the network ([faults](faults.md)), run the
 lab's [scenarios](scenarios.md) and watch their steps, and take the lab
-down. The [lab builder](lab-builder.md) writes and edits lab files.
+down. A lab with several scenarios gets a picker beside **Run scenario**;
+a lab with none says so instead of offering the button. The [lab builder](lab-builder.md) writes and edits lab files.
 
 ## Open links
 

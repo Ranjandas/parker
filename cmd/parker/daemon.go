@@ -590,6 +590,9 @@ func statusCmd() *cobra.Command {
 					return err
 				}
 				st = daemon.StatusToProto(s)
+				if low, err := lab.LoadTopology(name); err == nil {
+					st.Scenarios = daemon.ScenarioNames(low)
+				}
 			}
 			switch output {
 			case "json":

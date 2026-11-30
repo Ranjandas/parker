@@ -31,8 +31,11 @@ isolates](security.md#what-a-node-isolates)), with:
 | `PARKER_IP` | The node's LAN address. |
 | `PARKER_LAB`, `PARKER_NODE` | The lab and node names. |
 
-A shell keeps its history per node, and its prompt names the node, such
-as `dc1/web-1 (clients) ~ #`. Bash still reads your `~/.bashrc` first.
+With no command, `exec` runs your `$SHELL`, or bash when `$SHELL` isn't
+set (as for a [daemon](remote.md) started by systemd), or `/bin/sh` when
+there is no bash. A shell keeps its history per node, and its prompt
+names the node, such as `dc1/web-1 (clients) ~ #`. Bash still reads your
+`~/.bashrc` first.
 
 To use the `consul` CLI on the host instead, `--env` prints the export
 lines (see [ACLs and TLS](acl-and-tls.md#using-the-management-token)):

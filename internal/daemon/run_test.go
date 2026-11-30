@@ -52,3 +52,31 @@ func TestInlineScenario(t *testing.T) {
 		}
 	}
 }
+
+func TestScenarioNames(t *testing.T) {
+	one := &spec.Scenario{}
+	for _, c := range []struct {
+		low  *spec.File
+		want string
+	}{
+		{&spec.File{}, ""},
+		{&spec.File{Scenario: one}, `[""]`},
+		{&spec.File{Scenario: one, Scenarios: map[string]*spec.Scenario{"b": one, "a": one}}, `["" "a" "b"]`},
+	} {
+		got := ScenarioNames(c.low)
+		if s := fmtQ(got); s != c.want {
+			t.Errorf("%v: got %s, want %s", c.low, s, c.want)
+		}
+	}
+}
+
+func fmtQ(s []string) string {
+	if len(s) == 0 {
+		return ""
+	}
+	q := make([]string, len(s))
+	for i, x := range s {
+		q[i] = `"` + x + `"`
+	}
+	return "[" + strings.Join(q, " ") + "]"
+}

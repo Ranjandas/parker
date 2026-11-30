@@ -246,8 +246,9 @@ function shell() {
       <nav id="viewnav"></nav>
       <h6>Build</h6>
       <nav id="buildnav"></nav>
-      <div class="foot"><div class="daemon"><span class="labdot"></span><b>daemon</b><span>${esc(S.info.where || "")}</span><span id="foot-ver"></span></div></div>
+      <div class="foot"><div class="daemon" title="daemon ${esc(S.info.where || "")}"><span class="labdot"></span><b>daemon</b><span>${esc(S.info.where || "")}</span><span id="foot-ver"></span></div>${PANES.modeButton()}</div>
     </aside>
+    <div class="sedge" title="Sidebar"></div>
     <main>
       <header class="top" id="top"></header>
       <section class="view on" id="view"></section>
@@ -259,17 +260,17 @@ function renderNav() {
   $("#labnav").innerHTML = S.labs.length ? S.labs.map((l) => {
     const st = S.labHealth[l.name] || "down";
     const on = l.name === S.route.lab;
-    return `<a href="#/lab/${encodeURIComponent(l.name)}" class="labrow ${st} ${on ? "on" : ""}"><span class="labdot"></span>${esc(l.name)}<span class="count">${l.namespaces ? l.namespaces + " nodes" : "down"}</span></a>`;
+    return `<a href="#/lab/${encodeURIComponent(l.name)}" class="labrow ${st} ${on ? "on" : ""}" title="${esc(l.name)}"><span class="ini">${esc(l.name.slice(0, 1))}</span><span class="labdot"></span>${esc(l.name)}<span class="count">${l.namespaces ? l.namespaces + " nodes" : "down"}</span></a>`;
   }).join("") : `<a class="labrow" style="opacity:.6">No labs yet</a>`;
-  $("#buildnav").innerHTML = `<a href="#/build" class="${S.route.view === "build" ? "on" : ""}">${ICON.build}Lab builder</a>`;
+  $("#buildnav").innerHTML = `<a href="#/build" class="${S.route.view === "build" ? "on" : ""}" title="Lab builder">${ICON.build}Lab builder</a>`;
   const lab = S.route.lab;
   $("#labhead").textContent = lab || "";
   $("#labhead").hidden = !lab;
   const bad = S.status && S.status.lab === lab ? (S.status.nodes || []).filter((n) => nodeState(n) === "bad").length : 0;
   $("#viewnav").innerHTML = lab ? `
-    <a href="#/lab/${encodeURIComponent(lab)}" class="${!S.route.node && !S.route.view ? "on" : ""}">${ICON.grid}Overview</a>
-    <a href="#/lab/${encodeURIComponent(lab)}/topology" class="${S.route.view === "topology" ? "on" : ""}">${ICON.topo}Topology</a>
-    <a href="#/lab/${encodeURIComponent(lab)}/node/${encodeURIComponent(S.route.node || firstProblemNode() || "")}" class="${S.route.node ? "on" : ""}">${ICON.list}Nodes &amp; logs${bad ? `<span class="count" style="color:#FF5F52">${bad}</span>` : ""}</a>` : "";
+    <a href="#/lab/${encodeURIComponent(lab)}" class="${!S.route.node && !S.route.view ? "on" : ""}" title="Overview">${ICON.grid}Overview</a>
+    <a href="#/lab/${encodeURIComponent(lab)}/topology" class="${S.route.view === "topology" ? "on" : ""}" title="Topology">${ICON.topo}Topology</a>
+    <a href="#/lab/${encodeURIComponent(lab)}/node/${encodeURIComponent(S.route.node || firstProblemNode() || "")}" class="${S.route.node ? "on" : ""}" title="Nodes &amp; logs">${ICON.list}Nodes &amp; logs${bad ? `<span class="count" style="color:#FF5F52">${bad}</span>` : ""}</a>` : "";
 }
 
 function firstProblemNode() {
@@ -336,6 +337,8 @@ function renderOverview() {
   const crit = nodes.flatMap((n) => Object.entries(n.health || {}).filter(([, h]) => h === "critical").map(([svc]) => ({ n, svc })));
   const downs = procs.filter((x) => x.s === "down");
   const restarts = procs.reduce((a, x) => a + (x.p.restarts || 0), 0);
+  const scenarios = st.scenarios || [];
+  const runPick = scenarioPick();
   const pct = procs.length ? (ready / procs.length) * 100 : 0;
 
   let alert = "";
@@ -399,8 +402,11 @@ function renderOverview() {
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="card">
           <div class="hd"><h3>Scenario</h3>${S.run.busy ? '<span class="chip acc"><span class="d"></span>running</span>' : S.run.result ? `<span class="chip ${S.run.result === "passed" ? "ok" : "bad"}"><span class="d"></span>${S.run.result}</span>` : ""}<div class="grow"></div>
-            <button class="btn sm" data-act="run" ${S.run.busy ? "disabled" : ""}>${S.run.busy ? "Running…" : "Run scenario"}</button></div>
-          ${S.run.out.length ? `<pre class="runout" id="runout">${esc(S.run.out.join("\n"))}</pre>` : '<div class="empty" style="padding:18px 16px;text-align:left">Plays the lab\'s <code>scenario:</code> and streams each step here.</div>'}
+            ${scenarios.length > 1 ? `<select id="runpick" class="lvsel" aria-label="Scenario to run" ${S.run.busy ? "disabled" : ""}>${scenarios.map((n) => `<option value="${esc(n)}" ${n === runPick ? "selected" : ""}>${n ? esc(n) : "scenario:"}</option>`).join("")}</select>` : ""}
+            ${scenarios.length ? `<button class="btn sm" data-act="run" ${S.run.busy ? "disabled" : ""}>${S.run.busy ? "Running…" : "Run scenario"}</button>` : ""}</div>
+          ${S.run.out.length ? `<pre class="runout" id="runout">${esc(S.run.out.join("\n"))}</pre>`
+            : scenarios.length ? `<div class="empty" style="padding:18px 16px;text-align:left">Plays the lab's ${scenarios.length > 1 ? "scenarios" : scenarios[0] ? `<code>${esc(scenarios[0])}</code> scenario` : "<code>scenario:</code>"} and streams each step here.</div>`
+            : '<div class="empty" style="padding:18px 16px;text-align:left">This lab has no scenario. Add <code>scenario:</code> or <code>scenarios:</code> to its lab file to play steps here.</div>'}
         </div>
         <div class="card">
           <div class="hd"><h3>Activity</h3><div class="grow"></div><span class="live"><i></i>Live</span></div>
@@ -785,6 +791,7 @@ function rqAction(btn) {
   render();
 }
 document.addEventListener("change", (e) => {
+  if (e.target.id === "runpick") { S.run.pick = e.target.value; return; }
   const p = e.target.closest("select.rqpick");
   if (!p) return;
   const rq = rqOf(p.dataset.sel, p.dataset.svc);
@@ -1045,7 +1052,7 @@ function renderTopology() {
   const keep = $("#stage");
   v.innerHTML = `<div class="topo">
     <div class="stage" id="stage">
-      <div class="tools">${layerBtns ? `<div class="seg">${layerBtns}</div>` : ""}</div>
+      <div class="tools">${layerBtns ? `<div class="seg">${layerBtns}</div>` : ""}${PANES.focusButton()}</div>
       <div class="world" id="world" style="width:${L.w}px;height:${H}px">${regions}${svg}${labels}${cards}${globes}</div>
       ${(g.nodes || []).length ? "" : '<div class="tempty"><div class="card empty"><b>No nodes</b>This lab has nothing to draw.</div></div>'}
       <div class="card legend">
@@ -1058,7 +1065,8 @@ function renderTopology() {
       </div>
       <div class="seg zoom"><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit" class="${T.view && T.view.user ? "" : "on"}">Fit</button><button data-zoom="in" aria-label="Zoom in">+</button></div>
     </div>
-    <aside class="tpanel" id="tpanel">${topoPanel(g, ts)}</aside></div>`;
+    <div class="tedge" title="Details"></div>
+    <aside class="tside">${PANES.inspHeader()}<div class="tpanel" id="tpanel">${topoPanel(g, ts)}</div></aside></div>`;
   T.size = { w: L.w, h: H };
   if (!T.view || !T.view.user || !keep) fitTopo(); else applyView();
 }
@@ -1236,10 +1244,11 @@ async function onAction(btn) {
 }
 
 async function runScenario() {
-  S.run = { busy: true, out: [], result: "" };
+  const name = scenarioPick();
+  S.run = { busy: true, out: [], result: "", pick: name };
   render();
   try {
-    await stream("Run", { lab: S.route.lab }, (m) => { S.run.out.push(m.line || ""); if (!S.route.node) render(); });
+    await stream("Run", { lab: S.route.lab, scenario: name }, (m) => { S.run.out.push(m.line || ""); if (!S.route.node) render(); });
     S.run.result = "passed";
   } catch (e) {
     S.run.out.push(e.message);
@@ -1247,6 +1256,13 @@ async function runScenario() {
   }
   S.run.busy = false;
   render();
+}
+
+// scenarioPick is the scenario Run plays: the one picked, else the first
+// ("" is the lab file's scenario:).
+function scenarioPick() {
+  const list = (S.status && S.status.scenarios) || [];
+  return list.includes(S.run.pick) ? S.run.pick : list[0] || "";
 }
 
 // ---------- routing and polling ----------
@@ -1330,7 +1346,7 @@ async function poll() {
   const typing = document.activeElement && document.activeElement.id === "logfilter";
   const selecting = String(window.getSelection && window.getSelection()).length > 0;
   // Nor under an open log level picker.
-  const picking = document.activeElement && document.activeElement.id === "setlevel";
+  const picking = document.activeElement && (document.activeElement.id === "setlevel" || document.activeElement.id === "runpick");
   // On a node page, redraw only when something changed: the log view
   // updates itself as lines stream in.
   // The topology redraws only on change too, and never mid-drag.
@@ -1410,6 +1426,7 @@ document.addEventListener("click", (e) => {
     T.sel = tn.dataset.tnode;
     $$("#world .nd, #world .globe").forEach((x) => x.classList.toggle("sel", x.dataset.tnode === T.sel));
     if (S.graph) $("#tpanel").innerHTML = topoPanel(S.graph, topoState());
+    PANES.showInsp();
     return;
   }
   const ly = e.target.closest("[data-layer]");

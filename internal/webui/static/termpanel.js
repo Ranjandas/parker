@@ -466,7 +466,10 @@ const TP = (() => {
       if (!r.ok) return;
     }
     P.tabs.slice().forEach(closeTab);
-    if (P.alone) window.close();
+    if (P.alone) { window.close(); return; }
+    // With no tabs there was nothing for closeTab to hide: close the panel.
+    P.mode = "closed";
+    save(); paint(); top();
   }
 
   function onKey(e) {

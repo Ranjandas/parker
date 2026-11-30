@@ -28,7 +28,7 @@ func execCmd() *cobra.Command {
 	var noTTY, printEnv bool
 	c := &cobra.Command{
 		Use:   "exec FILE|LAB NODE [-- COMMAND...]",
-		Short: "Run a command (default: $SHELL) inside a node",
+		Short: "Run a command (default: $SHELL, else bash) inside a node",
 		Long: "NODE is a selector that names one node: dc1/server-1, dc1/web-2, dc1/leader,\n" +
 			"svc:api (when one node runs it), a top-level node, or the expanded name dc1-server-1.\n\n" +
 			"Locally the command runs directly in the node. With --host / PARKER_HOST it runs\n" +
@@ -131,14 +131,10 @@ func localExec(low *spec.File, nodeArg string, argv []string) error {
 	if err != nil {
 		return err
 	}
-	if len(argv) == 0 {
-		sh := os.Getenv("SHELL")
-		if sh == "" {
-			sh = "/bin/sh"
-		}
-		argv = []string{sh}
-	}
 	path, env := lab.ExecEnv(low, node, os.Environ(), os.Stderr)
+	if len(argv) == 0 {
+		argv = []string{lab.DefaultShell(path)}
+	}
 	argv, env = lab.NodeShell(low, node, argv, env, os.Getenv("HOME"))
 	bin, err := lab.LookPath(argv[0], path)
 	if err != nil {
