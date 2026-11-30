@@ -314,7 +314,12 @@ func (r *replicator) settle(ctx context.Context, addrs []string, key string, win
 		for _, a := range addrs {
 			sealed, err := v.Sealed(ctx, a)
 			if err != nil {
-				ok, last = false, err
+				ok = false
+				// A check cut short by the deadline says less than the
+				// error before it (say, why an unseal failed): keep that.
+				if ctx.Err() == nil || last == nil {
+					last = err
+				}
 				continue
 			}
 			if !sealed {
@@ -322,7 +327,9 @@ func (r *replicator) settle(ctx context.Context, addrs []string, key string, win
 			}
 			ok = false
 			if _, err := v.Unseal(ctx, a, key); err != nil {
-				last = err
+				if ctx.Err() == nil || last == nil {
+					last = err
+				}
 				continue
 			}
 			fmt.Fprintf(r.log, "vault-replication: %s sealed again; unsealed it\n", a)
