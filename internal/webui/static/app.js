@@ -245,8 +245,9 @@ function shell() {
       <nav id="viewnav"></nav>
       <h6>Build</h6>
       <nav id="buildnav"></nav>
-      <div class="foot"><div class="daemon"><span class="labdot"></span><b>daemon</b><span>${esc(S.info.where || "")}</span><span id="foot-ver"></span></div></div>
+      <div class="foot"><div class="daemon" title="daemon ${esc(S.info.where || "")}"><span class="labdot"></span><b>daemon</b><span>${esc(S.info.where || "")}</span><span id="foot-ver"></span></div>${PANES.modeButton()}</div>
     </aside>
+    <div class="sedge" title="Sidebar"></div>
     <main>
       <header class="top" id="top"></header>
       <section class="view on" id="view"></section>
@@ -258,17 +259,17 @@ function renderNav() {
   $("#labnav").innerHTML = S.labs.length ? S.labs.map((l) => {
     const st = S.labHealth[l.name] || "down";
     const on = l.name === S.route.lab;
-    return `<a href="#/lab/${encodeURIComponent(l.name)}" class="labrow ${st} ${on ? "on" : ""}"><span class="labdot"></span>${esc(l.name)}<span class="count">${l.namespaces ? l.namespaces + " nodes" : "down"}</span></a>`;
+    return `<a href="#/lab/${encodeURIComponent(l.name)}" class="labrow ${st} ${on ? "on" : ""}" title="${esc(l.name)}"><span class="ini">${esc(l.name.slice(0, 1))}</span><span class="labdot"></span>${esc(l.name)}<span class="count">${l.namespaces ? l.namespaces + " nodes" : "down"}</span></a>`;
   }).join("") : `<a class="labrow" style="opacity:.6">No labs yet</a>`;
-  $("#buildnav").innerHTML = `<a href="#/build" class="${S.route.view === "build" ? "on" : ""}">${ICON.build}Lab builder</a>`;
+  $("#buildnav").innerHTML = `<a href="#/build" class="${S.route.view === "build" ? "on" : ""}" title="Lab builder">${ICON.build}Lab builder</a>`;
   const lab = S.route.lab;
   $("#labhead").textContent = lab || "";
   $("#labhead").hidden = !lab;
   const bad = S.status && S.status.lab === lab ? (S.status.nodes || []).filter((n) => nodeState(n) === "bad").length : 0;
   $("#viewnav").innerHTML = lab ? `
-    <a href="#/lab/${encodeURIComponent(lab)}" class="${!S.route.node && !S.route.view ? "on" : ""}">${ICON.grid}Overview</a>
-    <a href="#/lab/${encodeURIComponent(lab)}/topology" class="${S.route.view === "topology" ? "on" : ""}">${ICON.topo}Topology</a>
-    <a href="#/lab/${encodeURIComponent(lab)}/node/${encodeURIComponent(S.route.node || firstProblemNode() || "")}" class="${S.route.node ? "on" : ""}">${ICON.list}Nodes &amp; logs${bad ? `<span class="count" style="color:#FF5F52">${bad}</span>` : ""}</a>` : "";
+    <a href="#/lab/${encodeURIComponent(lab)}" class="${!S.route.node && !S.route.view ? "on" : ""}" title="Overview">${ICON.grid}Overview</a>
+    <a href="#/lab/${encodeURIComponent(lab)}/topology" class="${S.route.view === "topology" ? "on" : ""}" title="Topology">${ICON.topo}Topology</a>
+    <a href="#/lab/${encodeURIComponent(lab)}/node/${encodeURIComponent(S.route.node || firstProblemNode() || "")}" class="${S.route.node ? "on" : ""}" title="Nodes &amp; logs">${ICON.list}Nodes &amp; logs${bad ? `<span class="count" style="color:#FF5F52">${bad}</span>` : ""}</a>` : "";
 }
 
 function firstProblemNode() {
@@ -1024,7 +1025,7 @@ function renderTopology() {
   const keep = $("#stage");
   v.innerHTML = `<div class="topo">
     <div class="stage" id="stage">
-      <div class="tools">${layerBtns ? `<div class="seg">${layerBtns}</div>` : ""}</div>
+      <div class="tools">${layerBtns ? `<div class="seg">${layerBtns}</div>` : ""}${PANES.focusButton()}</div>
       <div class="world" id="world" style="width:${L.w}px;height:${H}px">${regions}${svg}${labels}${cards}${globes}</div>
       ${(g.nodes || []).length ? "" : '<div class="tempty"><div class="card empty"><b>No nodes</b>This lab has nothing to draw.</div></div>'}
       <div class="card legend">
@@ -1037,7 +1038,8 @@ function renderTopology() {
       </div>
       <div class="seg zoom"><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit" class="${T.view && T.view.user ? "" : "on"}">Fit</button><button data-zoom="in" aria-label="Zoom in">+</button></div>
     </div>
-    <aside class="tpanel" id="tpanel">${topoPanel(g, ts)}</aside></div>`;
+    <div class="tedge" title="Details"></div>
+    <aside class="tside">${PANES.inspHeader()}<div class="tpanel" id="tpanel">${topoPanel(g, ts)}</div></aside></div>`;
   T.size = { w: L.w, h: H };
   if (!T.view || !T.view.user || !keep) fitTopo(); else applyView();
 }
@@ -1388,6 +1390,7 @@ document.addEventListener("click", (e) => {
     T.sel = tn.dataset.tnode;
     $$("#world .nd, #world .globe").forEach((x) => x.classList.toggle("sel", x.dataset.tnode === T.sel));
     if (S.graph) $("#tpanel").innerHTML = topoPanel(S.graph, topoState());
+    PANES.showInsp();
     return;
   }
   const ly = e.target.closest("[data-layer]");
