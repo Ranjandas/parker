@@ -21,7 +21,6 @@ const TP = (() => {
     up: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 10l4-4 4 4"/></svg>',
     pop: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5"/></svg>',
     x: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
-    search: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>',
   };
   const h = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const enc = new TextEncoder();
@@ -369,50 +368,21 @@ const TP = (() => {
       const a = P.tabs.find((x) => x.key === P.active) || P.tabs[0];
       if (a) { try { st = await call("Status", { lab: a.lab }); } catch (e) { st = null; } }
     }
-    const nodes = st && st.nodes ? st.nodes.filter((n) => n.namespace) : [];
     const lab = st ? st.lab : "";
-    const r = anchor.getBoundingClientRect();
-    const d = document.createElement("div");
-    d.className = "tpick";
-    d.innerHTML = `<div class="q">${I.search}<input type="search" placeholder="${lab ? "Node in " + h(lab) : "Open a lab first"}" aria-label="Find a node" ${lab ? "" : "disabled"}></div><div class="rs"></div>
-      <div class="ft"><kbd>↵</kbd> open a shell <kbd>⇧↵</kbd> another shell on an open node</div>`;
-    document.body.appendChild(d);
-    const w = 340;
-    d.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
-    if (r.top > innerHeight / 2) d.style.bottom = innerHeight - r.top + 8 + "px"; else d.style.top = r.bottom + 8 + "px";
-    let hl = 0;
-    const inp = d.querySelector("input");
-    const draw = () => {
-      const q = inp.value.trim().toLowerCase();
-      const list = nodes.filter((n) => !q || (n.name + " " + dcOf(n) + " " + (n.role || "")).toLowerCase().includes(q));
-      hl = Math.min(hl, Math.max(0, list.length - 1));
-      const groups = {};
-      list.forEach((n) => { (groups[dcOf(n)] = groups[dcOf(n)] || []).push(n); });
-      let i = 0;
-      d.querySelector(".rs").innerHTML = Object.keys(groups).sort().map((dc) => `<h6>${h(dc)}</h6>` + groups[dc].map((n) => {
-        const open = P.tabs.some((t) => t.lab === lab && t.node === n.name && t.state !== "ended" && t.state !== "error");
-        const role = n.role === "leader" ? "leader" : n.role === "follower" ? "server" : (n.processes || []).map((p) => p.name).filter((p) => p !== "consul").slice(0, 2).join(", ");
-        return `<div class="r ${i++ === hl ? "hl" : ""}" data-tp="pickone" data-node="${h(n.name)}"><b>${h(n.name)}</b><small>${h(role)}</small>${open ? '<span class="open">open · go to tab</span>' : ""}</div>`;
-      }).join("")).join("") || `<div class="none">${lab ? "No node matches." : "Pick a lab on the left, then open a shell on one of its nodes."}</div>`;
-      d._list = list;
-    };
-    inp.addEventListener("input", () => { hl = 0; draw(); });
-    inp.addEventListener("keydown", (e) => {
-      const list = d._list || [];
-      if (e.key === "ArrowDown") { hl = Math.min(hl + 1, list.length - 1); draw(); e.preventDefault(); }
-      else if (e.key === "ArrowUp") { hl = Math.max(hl - 1, 0); draw(); e.preventDefault(); }
-      else if (e.key === "Enter" && list[hl]) { e.preventDefault(); closePick(); open(lab, list[hl].name, e.shiftKey); }
-      else if (e.key === "Escape") { closePick(); }
+    const isOpen = (n) => P.tabs.some((t) => t.lab === lab && t.node === n && t.state !== "ended" && t.state !== "error");
+    NodePick.open(anchor, {
+      lab,
+      nodes: st && st.nodes ? st.nodes.filter((n) => n.namespace) : [],
+      empty: "Pick a lab on the left, then open a shell on one of its nodes.",
+      footer: "<kbd>↵</kbd> open a shell <kbd>⇧↵</kbd> another shell on an open node",
+      toggle: '[data-tp="pick"]',
+      note: (n) => isOpen(n.name) ? '<span class="open">open · go to tab</span>' : "",
+      onPick: (node, e) => open(lab, node, e.shiftKey),
+      onClose: () => { if (P.el) P.el.querySelector(".tadd").classList.remove("on"); },
     });
-    d._lab = lab;
-    draw();
-    inp.focus();
     P.el.querySelector(".tadd").classList.add("on");
   }
-  function closePick() {
-    document.querySelectorAll(".tpick").forEach((x) => x.remove());
-    if (P.el) P.el.querySelector(".tadd").classList.remove("on");
-  }
+  function closePick() { NodePick.close(); }
 
   // ---------- off ----------
   function offPop(anchor) {
@@ -462,7 +432,6 @@ const TP = (() => {
 
   // ---------- events ----------
   function onClick(e) {
-    if (!e.target.closest(".tpick") && !e.target.closest('[data-tp="pick"]')) closePick();
     if (!e.target.closest(".tpop") && !e.target.closest('[data-tp="off"]')) closeOff();
     const b = e.target.closest("[data-tp]");
     if (!b) return;
@@ -475,8 +444,7 @@ const TP = (() => {
       case "open": open(b.dataset.lab, b.dataset.node, e.shiftKey); break;
       case "tab": show(b.dataset.k); break;
       case "x": e.stopPropagation(); if (t) closeTab(t); break;
-      case "pick": if (document.querySelector(".tpick")) closePick(); else pick(b); break;
-      case "pickone": { const lab = b.closest(".tpick")._lab; closePick(); open(lab, b.dataset.node, e.shiftKey); break; }
+      case "pick": if (NodePick.isOpen() && NodePick.anchor() === b) closePick(); else pick(b); break;
       case "dock": setMode("dock"); break;
       case "float": setMode("float"); break;
       case "min": setMode("min"); break;

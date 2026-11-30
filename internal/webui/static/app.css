@@ -90,6 +90,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .crumb{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:500}
 .crumb b{color:var(--ink);font-size:17px;font-weight:650;letter-spacing:-.015em}
 .crumb .sep{color:var(--faint)}
+.crumbpick{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;border-radius:8px;padding:2px 6px 2px 8px;margin-left:-8px;color:var(--muted);cursor:pointer;font:inherit}
+.crumbpick:hover,.crumbpick:focus-visible{background:var(--hover);border-color:var(--line);color:var(--ink)}
 .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .top .grow{flex:1}
 .search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:6px 10px;color:var(--faint);min-width:210px}
@@ -730,6 +732,8 @@ body.tdocked main{padding-bottom:var(--tdh,0px)}
 .tpick .r.hl,.tpick .r:hover{background:var(--hover)}
 .tpick .r b{font:550 12.5px var(--f-mono)}
 .tpick .r small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpick .r .npst{margin-left:auto;font-size:11.5px;white-space:nowrap}
+.tpick .r.cur b{color:var(--accent)}
 .tpick .r .open{margin-left:auto;font-size:11.5px;color:var(--accent);font-weight:600;white-space:nowrap}
 .tpick .none{padding:14px 12px;color:var(--muted)}
 .tpick .ft{border-top:1px solid var(--line);padding:8px 12px;color:var(--muted);font-size:11.5px;display:flex;gap:8px;align-items:center}

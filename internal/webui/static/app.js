@@ -178,6 +178,7 @@ function diff(lab, a, b) {
 
 // ---------- shell ----------
 const ICON = {
+  chev: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>',
   grid: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg>',
   topo: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="3.5" cy="8" r="2"/><circle cx="12.5" cy="3.5" r="2"/><circle cx="12.5" cy="12.5" r="2"/><path d="M5.3 7.1l5.4-2.7M5.3 8.9l5.4 2.7"/></svg>',
   list: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 3.5h11M2.5 6.5h8M2.5 9.5h11M2.5 12.5h6"/></svg>',
@@ -294,7 +295,7 @@ function renderTop() {
   } else if (!lab) {
     h = `<div class="crumb"><b>Labs</b></div><div class="grow"></div>${theme}`;
   } else if (S.route.node) {
-    h = `<div class="crumb"><a href="#/lab/${encodeURIComponent(lab)}" style="color:inherit;text-decoration:none">${esc(lab)}</a><span class="sep">/</span><span>${esc(nodeByName(S.route.node) ? groupKey(nodeByName(S.route.node)) : "")}</span><span class="sep">/</span><b>${esc(S.route.node)}</b></div><div class="grow"></div>${theme}`;
+    h = `<div class="crumb"><a href="#/lab/${encodeURIComponent(lab)}" style="color:inherit;text-decoration:none">${esc(lab)}</a><span class="sep">/</span><span>${esc(nodeByName(S.route.node) ? groupKey(nodeByName(S.route.node)) : "")}</span><span class="sep">/</span><button class="crumbpick" data-act="nodepick" title="Switch to another node (/)" aria-haspopup="listbox"><b>${esc(S.route.node)}</b>${ICON.chev}</button></div><div class="grow"></div>${theme}`;
   } else {
     const meta = st && st.lab === lab ? `<div class="meta">${stateChip(labState(st))}${st.supervised ? '<span class="tag">supervised</span>' : '<span class="tag">not supervised by this daemon</span>'}${st.runDir ? `<span class="tag">${esc(st.runDir)}</span>` : ""}</div>` : "";
     const crumb = S.route.view === "topology"
@@ -418,6 +419,26 @@ function renderOverview() {
 }
 
 // ---------- node ----------
+// nodePick opens the node finder on a node page: pick a node to show its
+// processes and logs instead.
+function nodePick(anchor) {
+  const st = S.status && S.status.lab === S.route.lab ? S.status : null;
+  const cur = S.route.node;
+  NodePick.open(anchor, {
+    lab: st ? st.lab : "",
+    nodes: st ? st.nodes || [] : [],
+    current: cur,
+    footer: "<kbd>↑</kbd><kbd>↓</kbd> move <kbd>↵</kbd> show its logs <kbd>/</kbd> opens this",
+    toggle: '[data-act="nodepick"]',
+    note: (n) => {
+      if (n.name === cur) return '<span class="open">here</span>';
+      const s = nodeState(n);
+      return s === "ok" ? "" : `<span class="st ${s === "bad" ? "critical" : s === "down" ? "down" : "warning"} npst"><i></i>${s === "bad" ? "degraded" : s === "down" ? "down" : "starting"}</span>`;
+    },
+    onPick: (name) => { if (name !== cur) location.hash = `#/lab/${encodeURIComponent(st.lab)}/node/${encodeURIComponent(name)}`; },
+  });
+}
+
 function renderNode() {
   const v = $("#view");
   const st = S.status;
@@ -1171,6 +1192,7 @@ async function onAction(btn) {
   const lab = S.route.lab;
   switch (act) {
     case "theme": toggleTheme(); return;
+    case "nodepick": if (NodePick.isOpen() && NodePick.anchor() && NodePick.anchor().dataset.act === "nodepick") NodePick.close(); else nodePick(btn); return;
     case "open": openApp(btn); return;
     case "fakecall": fakeCall(sel, btn.dataset.svc); return;
     case "fakeset": fakeChange(sel, btn.dataset.svc, btn.dataset.change, false); return;
@@ -1422,6 +1444,13 @@ document.addEventListener("click", (e) => {
   if (row && !e.target.closest("a")) { location.hash = row.dataset.href; }
 });
 document.addEventListener("keydown", (e) => {
+  // On a node page, / opens the node finder (not while typing, nor in a
+  // terminal).
+  if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && S.route.node && !NodePick.isOpen()
+    && !e.target.closest("input, textarea, select, [contenteditable], .xterm")) {
+    const b = document.querySelector('[data-act="nodepick"]');
+    if (b) { e.preventDefault(); nodePick(b); return; }
+  }
   if (e.key === "Enter" && e.target.matches(".prow")) e.target.click();
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".nd[data-tnode], .globe[data-tnode]")) { e.preventDefault(); e.target.click(); }
 });
