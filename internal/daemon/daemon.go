@@ -238,7 +238,21 @@ func (s *Server) Status(_ context.Context, req *connect.Request[parkerv1.StatusR
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(StatusToProto(st)), nil
+	resp := StatusToProto(st)
+	if low, err := lab.LoadTopology(req.Msg.Lab); err == nil {
+		resp.Scenarios = ScenarioNames(low)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// ScenarioNames is what Run can play: "" for scenario:, then the names
+// under scenarios:, sorted.
+func ScenarioNames(low *spec.File) []string {
+	var out []string
+	if low.Scenario != nil {
+		out = append(out, "")
+	}
+	return append(out, slices.Sorted(maps.Keys(low.Scenarios))...)
 }
 
 func (s *Server) Describe(_ context.Context, req *connect.Request[parkerv1.DescribeRequest]) (*connect.Response[parkerv1.DescribeResponse], error) {

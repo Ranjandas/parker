@@ -89,7 +89,21 @@ func (f *fake) ListLabs(context.Context, *connect.Request[parkerv1.ListLabsReque
 		{Name: "meshfed", Namespaces: 6, Supervised: true}, {Name: "tgw-failover", Namespaces: 12, Supervised: true}, {Name: "tgw-failover-down", Namespaces: 12, Supervised: true}, {Name: "gateways", Namespaces: 6, Supervised: true}, {Name: "minimal", Namespaces: 3, Supervised: true}, {Name: "partitions"}, {Name: "tgw-failover-ent", Namespaces: 14, Supervised: true}, {Name: "peering-partitions", Namespaces: 8, Supervised: true}, {Name: "fake-chain", Namespaces: 9, Supervised: true}, {Name: "vault-connect-ca", Namespaces: 8, Supervised: true}, {Name: "vault-consul", Namespaces: 5, Supervised: true}}}), nil
 }
 
-func (f *fake) Status(_ context.Context, r *connect.Request[parkerv1.StatusRequest]) (*connect.Response[parkerv1.StatusResponse], error) {
+func (f *fake) Status(ctx context.Context, r *connect.Request[parkerv1.StatusRequest]) (*connect.Response[parkerv1.StatusResponse], error) {
+	resp, err := f.status1(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	// The scenarios the lab's example has, for the Run scenario card.
+	if file, ok := labExamples[r.Msg.Lab]; ok {
+		if in, err := spec.Load(filepath.Join(f.examples, file), nil); err == nil {
+			resp.Msg.Scenarios = daemon.ScenarioNames(in)
+		}
+	}
+	return resp, nil
+}
+
+func (f *fake) status1(_ context.Context, r *connect.Request[parkerv1.StatusRequest]) (*connect.Response[parkerv1.StatusResponse], error) {
 	switch r.Msg.Lab {
 	case "meshfed":
 		return connect.NewResponse(f.status()), nil

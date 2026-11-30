@@ -127,6 +127,20 @@ func LookPath(name, path string) (string, error) {
 	return "", fmt.Errorf("%s: not found in PATH", name)
 }
 
+// DefaultShell is the shell exec runs when it's given no command: $SHELL,
+// else bash (found on path, or in /usr/bin or /bin), else /bin/sh. A
+// daemon started by systemd has no $SHELL, and /bin/sh is dash on Debian
+// and Ubuntu, which has no history, line editing or completion.
+func DefaultShell(path string) string {
+	if sh := os.Getenv("SHELL"); sh != "" {
+		return sh
+	}
+	if p, err := LookPath("bash", path+string(filepath.ListSeparator)+"/usr/bin:/bin"); err == nil {
+		return p
+	}
+	return "/bin/sh"
+}
+
 // Describe returns a node's expanded topology as YAML: networks, rendered
 // files and processes.
 func Describe(labName, node string) (string, string, error) {

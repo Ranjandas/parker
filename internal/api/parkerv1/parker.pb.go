@@ -488,11 +488,14 @@ func (x *StatusRequest) GetLab() string {
 }
 
 type StatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Lab           string                 `protobuf:"bytes,1,opt,name=lab,proto3" json:"lab,omitempty"`
-	RunDir        string                 `protobuf:"bytes,2,opt,name=run_dir,json=runDir,proto3" json:"run_dir,omitempty"`
-	Supervised    bool                   `protobuf:"varint,3,opt,name=supervised,proto3" json:"supervised,omitempty"`
-	Nodes         []*NodeStatus          `protobuf:"bytes,4,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Lab        string                 `protobuf:"bytes,1,opt,name=lab,proto3" json:"lab,omitempty"`
+	RunDir     string                 `protobuf:"bytes,2,opt,name=run_dir,json=runDir,proto3" json:"run_dir,omitempty"`
+	Supervised bool                   `protobuf:"varint,3,opt,name=supervised,proto3" json:"supervised,omitempty"`
+	Nodes      []*NodeStatus          `protobuf:"bytes,4,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	// The scenarios Run can play: "" for the lab file's scenario:, and the
+	// names under scenarios:. Empty when the lab has none.
+	Scenarios     []string `protobuf:"bytes,5,rep,name=scenarios,proto3" json:"scenarios,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,6 +554,13 @@ func (x *StatusResponse) GetSupervised() bool {
 func (x *StatusResponse) GetNodes() []*NodeStatus {
 	if x != nil {
 		return x.Nodes
+	}
+	return nil
+}
+
+func (x *StatusResponse) GetScenarios() []string {
+	if x != nil {
+		return x.Scenarios
 	}
 	return nil
 }
@@ -1887,7 +1897,7 @@ type ExecStart struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Lab           string                 `protobuf:"bytes,1,opt,name=lab,proto3" json:"lab,omitempty"`
 	Node          string                 `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"` // dc1-server-1 or dc1/server-1
-	Argv          []string               `protobuf:"bytes,3,rep,name=argv,proto3" json:"argv,omitempty"` // default: $SHELL of the daemon, else /bin/sh
+	Argv          []string               `protobuf:"bytes,3,rep,name=argv,proto3" json:"argv,omitempty"` // default: $SHELL of the daemon, else bash, else /bin/sh
 	Tty           bool                   `protobuf:"varint,4,opt,name=tty,proto3" json:"tty,omitempty"`
 	Size          *TermSize              `protobuf:"bytes,5,opt,name=size,proto3" json:"size,omitempty"`
 	Env           []string               `protobuf:"bytes,6,rep,name=env,proto3" json:"env,omitempty"` // extra KEY=VALUE, e.g. TERM
@@ -2745,14 +2755,15 @@ const file_parker_v1_parker_proto_rawDesc = "" +
 	"supervised\x18\x03 \x01(\bR\n" +
 	"supervised\"!\n" +
 	"\rStatusRequest\x12\x10\n" +
-	"\x03lab\x18\x01 \x01(\tR\x03lab\"\x88\x01\n" +
+	"\x03lab\x18\x01 \x01(\tR\x03lab\"\xa6\x01\n" +
 	"\x0eStatusResponse\x12\x10\n" +
 	"\x03lab\x18\x01 \x01(\tR\x03lab\x12\x17\n" +
 	"\arun_dir\x18\x02 \x01(\tR\x06runDir\x12\x1e\n" +
 	"\n" +
 	"supervised\x18\x03 \x01(\bR\n" +
 	"supervised\x12+\n" +
-	"\x05nodes\x18\x04 \x03(\v2\x15.parker.v1.NodeStatusR\x05nodes\"\xd2\x03\n" +
+	"\x05nodes\x18\x04 \x03(\v2\x15.parker.v1.NodeStatusR\x05nodes\x12\x1c\n" +
+	"\tscenarios\x18\x05 \x03(\tR\tscenarios\"\xd2\x03\n" +
 	"\n" +
 	"NodeStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +

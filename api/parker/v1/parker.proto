@@ -129,6 +129,9 @@ message StatusResponse {
   string run_dir = 2;
   bool supervised = 3;
   repeated NodeStatus nodes = 4;
+  // The scenarios Run can play: "" for the lab file's scenario:, and the
+  // names under scenarios:. Empty when the lab has none.
+  repeated string scenarios = 5;
 }
 
 message NodeStatus {
@@ -284,7 +287,7 @@ message ExecRequest {
 message ExecStart {
   string lab = 1;
   string node = 2; // dc1-server-1 or dc1/server-1
-  repeated string argv = 3; // default: $SHELL of the daemon, else /bin/sh
+  repeated string argv = 3; // default: $SHELL of the daemon, else bash, else /bin/sh
   bool tty = 4;
   TermSize size = 5;
   repeated string env = 6; // extra KEY=VALUE, e.g. TERM
