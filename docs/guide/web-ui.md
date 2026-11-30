@@ -77,6 +77,10 @@ yourself (see [security model](security.md#remote-daemons-and-the-web-ui)).
   level control. The header shows the node's IPs,
   datacenter, role and *LAN members*: how many Consul agents in the
   datacenter's LAN pool this node's agent sees alive.
+  To switch to another node, click the node's name in the breadcrumb at
+  the top, or press `/`: it lists the lab's nodes by datacenter and
+  marks the ones that are degraded, down or starting. Type to filter,
+  then press Enter or click a node to show its processes and logs.
 - **Fake services**: on a node with a [fake service](fake-service.md#the-web-ui),
   send a request through it, break services down the chain for one
   request, and change its own faults.
