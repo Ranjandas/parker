@@ -107,3 +107,21 @@ func TestNodeShellBash(t *testing.T) {
 		t.Errorf("user's prompt kept:\n%s", s)
 	}
 }
+
+func TestDefaultShell(t *testing.T) {
+	t.Setenv("SHELL", "/usr/bin/zsh")
+	if got := DefaultShell(""); got != "/usr/bin/zsh" {
+		t.Errorf("with $SHELL: %q", got)
+	}
+	// A daemon under systemd has no $SHELL: bash, not /bin/sh (dash on
+	// Debian and Ubuntu: no history or line editing).
+	t.Setenv("SHELL", "")
+	dir := t.TempDir()
+	bash := filepath.Join(dir, "bash")
+	if err := os.WriteFile(bash, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := DefaultShell(dir); got != bash {
+		t.Errorf("without $SHELL: %q, want %q", got, bash)
+	}
+}

@@ -35,16 +35,12 @@ func (s *Server) Exec(ctx context.Context, stream *connect.BidiStream[parkerv1.E
 	if err != nil {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
-	argv := st.Argv
-	if len(argv) == 0 {
-		sh := os.Getenv("SHELL")
-		if sh == "" {
-			sh = "/bin/sh"
-		}
-		argv = []string{sh}
-	}
 	home := supervisor.NodeDir(lab.RunDir(st.Lab), node)
 	path, env := lab.ExecEnv(low, node, append([]string{"HOME=" + home}, st.Env...), io.Discard)
+	argv := st.Argv
+	if len(argv) == 0 {
+		argv = []string{lab.DefaultShell(path)}
+	}
 	// HOME is the node's dir; the shell still loads the daemon user's
 	// ~/.bashrc before naming the node.
 	argv, env = lab.NodeShell(low, node, argv, env, os.Getenv("HOME"))

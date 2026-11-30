@@ -86,7 +86,8 @@ yourself (see [security model](security.md#remote-daemons-and-the-web-ui)).
 From the UI you can restart, stop and start, pause and resume, kill and
 partition nodes and heal the network ([faults](faults.md)), run the
 lab's [scenarios](scenarios.md) and watch their steps, and take the lab
-down. The [lab builder](lab-builder.md) writes and edits lab files.
+down. A lab with several scenarios gets a picker beside **Run scenario**;
+a lab with none says so instead of offering the button. The [lab builder](lab-builder.md) writes and edits lab files.
 
 ## Open links
 
