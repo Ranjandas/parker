@@ -106,6 +106,11 @@ caller outside the mesh is refused. That includes
 [`parker port-forward`](getting-in.md#port-forwarding) to the app's port.
 Transparent proxying works in [rootless](rootless.md) labs as well.
 
+Parker steers the traffic with iptables `REDIRECT` rules in the node's
+network namespace. On kernels built without the `REDIRECT` target (some
+minimal or emulated kernels), it uses `DNAT` rules that do the same
+thing, and the sidecar's log says so.
+
 ## Intentions
 
 Consul's intentions decide which services may call which. Without

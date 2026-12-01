@@ -19,9 +19,9 @@ func TestRules(t *testing.T) {
 	for _, want := range []string{
 		"-t nat -A PARKER_TPROXY_DNS -p udp --dport 53 -m mark ! --mark 0x5041 -j REDIRECT --to-ports 8600",
 		"-t nat -A PARKER_TPROXY_OUT -m mark --mark 0x5041 -j RETURN\n-t nat -A PARKER_TPROXY_OUT -d 127.0.0.0/8 -j RETURN\n" +
-			"-t nat -A PARKER_TPROXY_OUT -p tcp -m multiport --dports 8300 -j RETURN\n" +
+			"-t nat -A PARKER_TPROXY_OUT -p tcp --dport 8300 -j RETURN\n" +
 			"-t nat -A PARKER_TPROXY_OUT -p tcp -j REDIRECT --to-ports 15001",
-		"-t nat -A PARKER_TPROXY_IN -p tcp -m multiport --dports 8301,8500 -j RETURN\n" +
+		"-t nat -A PARKER_TPROXY_IN -p tcp --dport 8301 -j RETURN\n-t nat -A PARKER_TPROXY_IN -p tcp --dport 8500 -j RETURN\n" +
 			"-t nat -A PARKER_TPROXY_IN -p tcp -j REDIRECT --to-ports 21000",
 		"-t nat -C OUTPUT -j PARKER_TPROXY_DNS\n-t nat -A OUTPUT -j PARKER_TPROXY_DNS",
 		"-t nat -C PREROUTING -p tcp -j PARKER_TPROXY_IN\n-t nat -A PREROUTING -p tcp -j PARKER_TPROXY_IN",
@@ -125,5 +125,73 @@ func TestSplitArgs(t *testing.T) {
 	}
 	if c, e := SplitArgs([]string{"consul"}); len(c) != 1 || e != nil {
 		t.Errorf("no --: %v / %v", c, e)
+	}
+}
+
+func TestRulesDNAT(t *testing.T) {
+	d := r
+	d.DNAT = true
+	var lines []string
+	for _, a := range Rules(d) {
+		if slices.Contains(a, "REDIRECT") {
+			t.Errorf("DNAT rules still use REDIRECT: %v", a)
+		}
+		lines = append(lines, strings.Join(a, " "))
+	}
+	got := strings.Join(lines, "\n")
+	for _, want := range []string{
+		"-t nat -A PARKER_TPROXY_DNS -p udp --dport 53 -m mark ! --mark 0x5041 -j DNAT --to-destination 127.0.0.1:8600",
+		"-t nat -A PARKER_TPROXY_OUT -p tcp -j DNAT --to-destination 127.0.0.1:15001",
+		"-t nat -A PARKER_TPROXY_IN -p tcp -j DNAT --to-destination :21000",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rules lack\n%s\n--- got\n%s", want, got)
+		}
+	}
+}
+
+// noRedirect is a fake iptables for a kernel without the REDIRECT target.
+func noRedirect(f *fakeIPT) func(a ...string) error {
+	return func(a ...string) error {
+		if slices.Contains(a, "REDIRECT") {
+			return errors.New("Extension REDIRECT revision 0 not supported")
+		}
+		return f.run(a...)
+	}
+}
+
+func TestApplyAnyFallsBack(t *testing.T) {
+	f := &fakeIPT{chains: map[string][]string{"OUTPUT": nil, "PREROUTING": nil}}
+	got, err := ApplyAny(r, noRedirect(f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.DNAT {
+		t.Error("ApplyAny did not fall back to DNAT")
+	}
+	if len(f.chains["OUTPUT"]) != 2 || len(f.chains["PREROUTING"]) != 1 {
+		t.Errorf("jumps after fallback: OUTPUT %v PREROUTING %v", f.chains["OUTPUT"], f.chains["PREROUTING"])
+	}
+	for _, rule := range f.chains[ChainOut] {
+		if strings.Contains(rule, "REDIRECT") {
+			t.Errorf("%s kept a REDIRECT rule: %s", ChainOut, rule)
+		}
+	}
+
+	f = &fakeIPT{chains: map[string][]string{"OUTPUT": nil, "PREROUTING": nil}}
+	if got, err := ApplyAny(r, f.run); err != nil || got.DNAT {
+		t.Errorf("with REDIRECT available: DNAT=%v err=%v, want REDIRECT", got.DNAT, err)
+	}
+}
+
+func TestApplyAnyBothFail(t *testing.T) {
+	_, err := ApplyAny(r, func(a ...string) error {
+		if a[2] == "-A" {
+			return errors.New("no nat")
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "DNAT fallback") {
+		t.Errorf("err = %v, want both failures", err)
 	}
 }
