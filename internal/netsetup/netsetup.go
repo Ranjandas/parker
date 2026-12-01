@@ -24,6 +24,7 @@ import (
 
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
+	"golang.org/x/sys/unix"
 
 	"github.com/Ranjandas/parker/internal/spec"
 )
@@ -83,7 +84,7 @@ func upNode(lab, node string, f *spec.File, bridges map[string]*netlink.Bridge, 
 		return err
 	}
 
-	in, err := netlink.NewHandleAt(ns)
+	in, err := netlink.NewHandleAt(ns, unix.NETLINK_ROUTE)
 	if err != nil {
 		return err
 	}
