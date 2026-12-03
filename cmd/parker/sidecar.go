@@ -54,14 +54,18 @@ func sidecarCmd() *cobra.Command {
 				}
 				r.ExcludeIn = append(r.ExcludeIn, tproxy.AgentInboundPorts...)
 				r.ExcludeOut = append(r.ExcludeOut, tproxy.AgentOutboundPorts...)
-				if err := tproxy.Apply(r, func(a ...string) error {
+				applied, err := tproxy.ApplyAny(r, func(a ...string) error {
 					cmd := exec.Command(ipt, append([]string{"-w"}, a...)...)
 					if o, err := cmd.CombinedOutput(); err != nil {
 						return fmt.Errorf("iptables %s: %w: %s", strings.Join(a, " "), err, strings.TrimSpace(string(o)))
 					}
 					return nil
-				}); err != nil {
+				})
+				if err != nil {
 					return err
+				}
+				if applied.DNAT {
+					fmt.Println("transparent proxy: kernel has no REDIRECT target, using DNAT")
 				}
 				fmt.Printf("transparent proxy: inbound -> %d, outbound -> %d, dns -> %d\n", r.InboundPort, r.OutboundPort, r.DNSPort)
 			}
