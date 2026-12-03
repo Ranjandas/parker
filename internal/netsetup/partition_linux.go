@@ -25,7 +25,7 @@ func nsHandle(lab, node string) (*netlink.Handle, error) {
 		return nil, fmt.Errorf("node %s: open netns: %w", node, err)
 	}
 	defer ns.Close()
-	h, err := netlink.NewHandleAt(ns)
+	h, err := netlink.NewHandleAt(ns, unix.NETLINK_ROUTE)
 	if err != nil {
 		return nil, fmt.Errorf("node %s: %w", node, err)
 	}
